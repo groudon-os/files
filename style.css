@@ -2,114 +2,140 @@
  * Strictly conforms to docs/spec/15-milotic-uiml-and-css.md (finite v1 scope).
  */
 
-/* ---- HeaderBar Controls & Interactive LocationBar ---- */
+/* ---- Unified 46pt Pantheon HeaderBar & 3-Mode Recessed LocationBar ---- */
 
-.tool-btn {
-    min-width: 28pt;
-    min-height: 26pt;
-    padding: 4pt 7pt;
+header-bar {
+    height: 46pt;
+    min-height: 46pt;
+    padding: 0pt 8pt;
+    gap: 6pt;
 }
 
-.tool-active {
-    background: @accent-bg;
-    color: @accent-text;
-    border: 1pt @accent-border;
+.nav-btn {
+    min-width: 28pt;
+    min-height: 28pt;
+    padding: 4pt 6pt;
     border-radius: 4pt;
 }
 
-.tool-active:hover {
-    background: @accent-bg;
-    color: @accent-text;
-    border: 1pt @accent;
+.view-switcher {
+    margin: 0pt 20pt 0pt 6pt;
+    min-height: 28pt;
 }
 
 .location-bar {
     display: flex;
     direction: row;
     align: center;
-    min-width: 240pt;
+    height: 30pt;
+    min-height: 30pt;
+    min-width: 160pt;
     grow: 1;
-}
-
-.path-bar {
-    display: flex;
-    direction: row;
-    align: center;
-    gap: 2pt;
-    padding: 2pt 4pt;
-    min-width: 240pt;
-    min-height: 26pt;
-    grow: 1;
+    padding: 0pt 4pt;
     background: @view-bg;
     border: 1pt @border-subtle;
     border-radius: 4pt;
     inner-highlight: 1pt @inner-highlight;
     overflow: clip;
-    cursor: text;
 }
 
-.path-bar:hover {
+.location-bar:hover {
     border: 1pt @border-strong;
+}
+
+.location-bar-focus {
+    border: 1pt @accent;
+}
+
+.loc-row {
+    display: flex;
+    direction: row;
+    align: center;
+    gap: 3pt;
+    height: 28pt;
+    grow: 1;
+    overflow: clip;
 }
 
 .crumb-list {
     display: flex;
     direction: row;
     align: center;
-    gap: 1pt;
-    grow: 1;
+    gap: 2pt;
     overflow: clip;
 }
 
 .crumb-btn {
-    min-height: 20pt;
+    min-height: 22pt;
     padding: 2pt 6pt;
     font-size: 12pt;
-    font-weight: medium;
+    font-weight: regular;
     color: @text-secondary;
     border-radius: 3pt;
 }
 
 .crumb-btn:hover {
     color: @text-primary;
+    background: @hover-tint;
 }
 
 .crumb-current {
     font-weight: semibold;
     color: @text-primary;
-    background: @hover-tint;
 }
 
-.crumb-sep {
-    font-size: 11pt;
+.crumb-spacer {
+    display: flex;
+    direction: row;
+    align: center;
+    grow: 1;
+    min-width: 16pt;
+    height: 24pt;
+    padding: 0pt 6pt;
+    cursor: text;
+}
+
+.loc-placeholder {
+    font-size: 12pt;
     color: @text-secondary;
-    padding: 0pt 2pt;
 }
 
-.path-edit-btn {
-    min-width: 22pt;
+.loc-entry {
+    grow: 1;
+    height: 26pt;
+    min-height: 26pt;
+    padding: 2pt 6pt;
+    background: transparent;
+    border: none;
+    inner-highlight: none;
+    font-size: 12pt;
+}
+
+.loc-entry:hover {
+    border: none;
+}
+
+.loc-entry:focus {
+    border: none;
+}
+
+.loc-hint-btn {
     min-height: 20pt;
+    padding: 1pt 6pt;
+    font-size: 11pt;
+    color: @accent-text;
+    background: @accent-bg;
+    border-radius: 3pt;
+}
+
+.loc-action-btn {
+    min-width: 24pt;
+    min-height: 24pt;
     padding: 2pt 4pt;
     border-radius: 3pt;
 }
 
-.location-input {
-    min-width: 240pt;
-    min-height: 26pt;
-    padding: 2pt 8pt;
-    font-size: 12pt;
-    grow: 1;
-}
-
-.location-search {
-    min-width: 240pt;
-    min-height: 26pt;
-    padding: 2pt 10pt;
-    font-size: 12pt;
-    grow: 1;
-}
-
-/* ---- Body, TabBar & Inline Action Prompt Bar ---- */
+/* ---- Body & Collapsible Elementary Sidebar ---- */
 
 .app-body {
     display: flex;
@@ -117,23 +143,141 @@
     grow: 1;
 }
 
+.sidebar {
+    display: flex;
+    direction: column;
+    background: @sidebar-bg;
+    padding: 6pt 4pt;
+    gap: 2pt;
+}
+
+.sidebar-section-hdr {
+    display: flex;
+    direction: row;
+    align: center;
+    justify: between;
+    min-height: 26pt;
+    padding: 2pt 8pt;
+    border-radius: 4pt;
+    cursor: pointer;
+}
+
+.sidebar-section-hdr:hover {
+    background: @hover-tint;
+}
+
+.sidebar-section-hdr > icon {
+    opacity: 0.0;
+}
+
+.sidebar-section-hdr:hover > icon {
+    opacity: 1.0;
+}
+
+.sidebar-heading {
+    font-size: 11pt;
+    font-weight: bold;
+    color: @text-secondary;
+}
+
+.sidebar-group {
+    display: flex;
+    direction: column;
+    gap: 1pt;
+}
+
+.sidebar-list {
+    padding: 0pt 2pt;
+    gap: 1pt;
+}
+
+.sidebar-list > box {
+    min-height: 28pt;
+    padding: 4pt 8pt;
+    gap: 6pt;
+    border: 1pt transparent;
+    border-radius: 5pt;
+}
+
+.sidebar-list > box:checked {
+    background: @hover-tint;
+    border: 1pt @border-subtle;
+    color: @text-primary;
+}
+
+.sidebar-row-label {
+    grow: 1;
+    font-size: 13pt;
+    text-overflow: ellipsis;
+}
+
+.sidebar-sep {
+    margin: 6pt 8pt;
+}
+
+.storage-row {
+    min-height: 36pt;
+    padding: 5pt 8pt;
+}
+
+.storage-meta {
+    display: flex;
+    direction: column;
+    grow: 1;
+    gap: 4pt;
+    overflow: clip;
+}
+
+.storage-bar {
+    height: 3pt;
+    min-height: 3pt;
+    border-radius: 2pt;
+    background: @text-secondary;
+}
+
+.usage-warn {
+    background: #F37329;
+}
+
+.usage-crit {
+    background: #C6262E;
+}
+
+/* ---- Right Pane, 32pt Dynamic TabBar, Trash Bar & Prompt Bar ---- */
+
+.files-pane {
+    display: flex;
+    direction: column;
+    grow: 1;
+    background: @view-bg;
+}
+
 .tab-bar {
     display: flex;
     direction: row;
     align: center;
-    gap: 4pt;
-    padding: 3pt 6pt;
-    min-height: 30pt;
+    height: 32pt;
+    min-height: 32pt;
+    padding: 0pt 2pt;
+    gap: 0pt;
     background: @header-bg;
     border-bottom: 1pt @border-subtle;
+}
+
+.tab-icon-btn {
+    min-width: 30pt;
+    min-height: 30pt;
+    padding: 4pt;
+    border-radius: 3pt;
 }
 
 .tab-list {
     display: flex;
     direction: row;
-    align: center;
-    gap: 4pt;
+    align: stretch;
+    gap: 0pt;
     grow: 1;
+    height: 32pt;
     overflow: clip;
 }
 
@@ -141,14 +285,14 @@
     display: flex;
     direction: row;
     align: center;
-    gap: 6pt;
-    padding: 2pt 6pt 2pt 10pt;
-    min-height: 24pt;
-    min-width: 96pt;
-    max-width: 190pt;
-    border-radius: 4pt;
+    gap: 4pt;
+    padding: 0pt 8pt 0pt 6pt;
+    height: 32pt;
+    min-width: 120pt;
+    max-width: 220pt;
     background: transparent;
-    border: 1pt transparent;
+    border-right: 1pt @border-subtle;
+    border-bottom: 1pt @border-subtle;
     cursor: pointer;
 }
 
@@ -158,14 +302,35 @@
 
 .tab-active {
     background: @view-bg;
-    border: 1pt @border-subtle;
-    inner-highlight: 1pt @inner-highlight;
+    border-bottom: 1pt @view-bg;
+}
+
+.tab-active:hover {
+    background: @view-bg;
+}
+
+.tab-close-btn {
+    min-width: 18pt;
+    min-height: 18pt;
+    padding: 1pt;
+    border-radius: 9pt;
+    opacity: 0.55;
+}
+
+.tab-item:hover > .tab-close-btn {
+    opacity: 1.0;
+}
+
+.tab-active > .tab-close-btn {
+    opacity: 0.85;
 }
 
 .tab-title {
     grow: 1;
     font-size: 12pt;
-    font-weight: medium;
+    font-weight: regular;
+    color: @text-secondary;
+    text-align: center;
     text-overflow: ellipsis;
 }
 
@@ -174,17 +339,19 @@
     color: @text-primary;
 }
 
-.tab-close-btn {
-    min-width: 18pt;
-    min-height: 18pt;
-    padding: 1pt 2pt;
-    border-radius: 9pt;
+.trash-bar {
+    display: flex;
+    direction: row;
+    align: center;
+    gap: 6pt;
+    padding: 5pt 12pt;
+    background: @window-bg;
+    border-bottom: 1pt @border-subtle;
 }
 
-.tab-add-btn {
-    min-width: 24pt;
-    min-height: 24pt;
-    padding: 2pt 4pt;
+.trash-bar-info {
+    grow: 1;
+    text-overflow: ellipsis;
 }
 
 .prompt-bar {
@@ -216,50 +383,7 @@
     font-size: 12pt;
 }
 
-/* ---- Crisp Elementary Sidebar & Bottom Storage Meter ---- */
-
-.sidebar {
-    display: flex;
-    direction: column;
-    background: @sidebar-bg;
-    padding: 6pt;
-    gap: 2pt;
-}
-
-.sidebar-top {
-    display: flex;
-    direction: column;
-    gap: 2pt;
-    grow: 1;
-}
-
-.sidebar-heading {
-    font-size: 11pt;
-    font-weight: semibold;
-    color: @text-secondary;
-    padding: 8pt 10pt 4pt 10pt;
-}
-
-/* Reserve 1pt transparent border on idle list-box rows to eliminate checked-state border jump */
-list-box > box {
-    border: 1pt transparent;
-}
-
-.disk-usage-card {
-    display: flex;
-    direction: column;
-    padding: 10pt 10pt 4pt 10pt;
-    gap: 5pt;
-    border-top: 1pt @border-subtle;
-}
-
-/* ---- Main File Views ---- */
-
-.files-pane {
-    display: flex;
-    direction: column;
-    grow: 1;
-}
+/* ---- View Stack & Shared Item States (Hidden, Cut, 10 Elementary Color Tags) ---- */
 
 .view-pane {
     display: flex;
@@ -267,23 +391,46 @@ list-box > box {
     grow: 1;
 }
 
-/* Icon Grid View (5-column compact Pantheon grid with 2-line centered wrapped labels) */
+.entry-hidden {
+    opacity: 0.75;
+}
+
+.entry-cut {
+    opacity: 0.50;
+}
+
+.tag-blue   { background: #64BAFF; color: #1A1A1A; border-radius: 5pt; }
+.tag-mint   { background: #43D6B5; color: #14221E; border-radius: 5pt; }
+.tag-green  { background: #9BDB4D; color: #1E2810; border-radius: 5pt; }
+.tag-yellow { background: #FFE16B; color: #2B2100; border-radius: 5pt; }
+.tag-orange { background: #FFC27D; color: #2B1700; border-radius: 5pt; }
+.tag-red    { background: #FF8C82; color: #2E0806; border-radius: 5pt; }
+.tag-pink   { background: #F4679D; color: #FFFFFF; border-radius: 5pt; }
+.tag-purple { background: #CD9EF7; color: #231033; border-radius: 5pt; }
+.tag-brown  { background: #A3907C; color: #FFFFFF; border-radius: 5pt; }
+.tag-slate  { background: #95A3AB; color: #161C20; border-radius: 5pt; }
+
+/* ---- Icon Grid View (6 Zoom Levels, Top-Start Selection Badge, Tight 5pt Label Pill) ---- */
 
 .icon-grid {
     display: grid;
-    grid-columns: repeat(5, 1fr);
-    gap: 8pt;
     padding: 12pt;
 }
+
+.grid-z48  { grid-columns: repeat(6, 1fr); gap: 14pt; }
+.grid-z64  { grid-columns: repeat(5, 1fr); gap: 17pt; }
+.grid-z96  { grid-columns: repeat(4, 1fr); gap: 24pt; }
+.grid-z128 { grid-columns: repeat(3, 1fr); gap: 28pt; }
+.grid-z192 { grid-columns: repeat(2, 1fr); gap: 36pt; }
+.grid-z256 { grid-columns: repeat(2, 1fr); gap: 40pt; }
 
 .grid-item {
     display: flex;
     direction: column;
     align: center;
     justify: start;
-    gap: 6pt;
-    padding: 10pt 6pt 8pt 6pt;
-    min-height: 104pt;
+    gap: 5pt;
+    padding: 4pt 4pt 6pt 4pt;
     border-radius: 6pt;
     border: 1pt transparent;
     overflow: clip;
@@ -294,106 +441,206 @@ list-box > box {
     background: @hover-tint;
 }
 
-.grid-item-selected {
-    background: @accent-bg;
-    border: 1pt @accent-border;
-    color: @accent-text;
+.grid-tile-top {
+    display: flex;
+    direction: row;
+    align: center;
+    justify: start;
+    width: 100%;
+    height: 18pt;
 }
 
-.grid-item-selected:hover {
-    background: @accent-bg;
-    border: 1pt @accent;
-    color: @accent-text;
+.grid-tile-top > .grid-sel-badge {
+    opacity: 0.0;
 }
 
-.grid-label {
+.grid-tile-top:hover > .grid-sel-badge {
+    opacity: 1.0;
+}
+
+.grid-tile-top > .grid-sel-badge.sel-badge-on {
+    opacity: 1.0;
+}
+
+.grid-sel-badge {
+    width: 20pt;
+    height: 18pt;
+    min-width: 20pt;
+    min-height: 18pt;
+    padding: 0pt;
+    border-radius: 9pt;
+}
+
+.grid-label-pill {
     font-size: 12pt;
     font-weight: regular;
+    color: @text-primary;
     text-align: center;
     text-overflow: wrap;
-    width: 100%;
-    max-height: 34pt;
+    padding: 2pt 6pt;
+    max-width: 100%;
+    max-height: 36pt;
+    border-radius: 5pt;
 }
 
 .grid-label-selected {
-    color: @accent-text;
-    font-weight: semibold;
+    background: @accent-500;
+    color: @accent-on-fill;
+    font-weight: medium;
 }
 
-/* List View (16pt matched horizontal inset + fixed shrink:0 Size & Type columns) */
+/* ---- List View (28pt 4-Column Header + 5 Zoom Levels) ---- */
 
 .col-header {
     display: flex;
     direction: row;
     align: center;
     gap: 8pt;
-    padding: 2pt 16pt;
-    min-height: 26pt;
+    height: 28pt;
+    min-height: 28pt;
+    padding: 0pt 14pt;
     background: @window-bg;
     border-bottom: 1pt @border-subtle;
 }
 
-.col-btn {
-    min-height: 22pt;
-    padding: 2pt 0pt;
-    font-size: 11pt;
+.col-hdr-cell {
+    display: flex;
+    direction: row;
+    align: center;
+    gap: 4pt;
+    height: 24pt;
+    cursor: pointer;
+}
+
+.col-hdr-cell:hover > .col-hdr-label {
+    color: @text-primary;
+}
+
+.col-hdr-label {
+    font-size: 12pt;
     font-weight: semibold;
     color: @text-secondary;
-    text-align: start;
-}
-
-.col-name-btn {
     grow: 1;
-    text-align: start;
 }
 
-.col-size-btn {
-    width: 82pt;
-    shrink: 0;
+.col-hdr-end {
     text-align: end;
 }
 
-.col-type-btn {
-    width: 118pt;
+.col-name-cell {
+    grow: 1;
+    min-width: 180pt;
+}
+
+.col-size-cell {
+    width: 90pt;
     shrink: 0;
-    text-align: start;
+}
+
+.col-type-cell {
+    width: 134pt;
+    shrink: 0;
+}
+
+.col-rev-cell {
+    width: 104pt;
+    shrink: 0;
 }
 
 .file-list {
+    display: flex;
+    direction: column;
     padding: 4pt 6pt;
     gap: 1pt;
 }
 
-.file-list > box {
-    min-height: 30pt;
-    padding: 5pt 9pt;
+.file-row {
+    display: flex;
+    direction: row;
+    align: center;
     gap: 8pt;
+    padding: 3pt 8pt;
+    border-radius: 5pt;
+    border: 1pt transparent;
+    cursor: pointer;
 }
 
-.file-row:checked > label {
-    color: @accent-text;
+.list-z16 > .file-row { min-height: 28pt; }
+.list-z24 > .file-row { min-height: 32pt; }
+.list-z32 > .file-row { min-height: 40pt; }
+.list-z48 > .file-row { min-height: 56pt; }
+.list-z64 > .file-row { min-height: 72pt; }
+
+.file-row:hover {
+    background: @hover-tint;
+}
+
+.file-row-selected {
+    background: @accent-bg;
+    border: 1pt @accent-border;
+}
+
+.file-row-selected:hover {
+    background: @accent-bg;
+    border: 1pt @accent;
+}
+
+.file-row > .row-sel-badge {
+    opacity: 0.0;
+}
+
+.file-row:hover > .row-sel-badge {
+    opacity: 1.0;
+}
+
+.file-row.file-row-selected > .row-sel-badge {
+    opacity: 1.0;
+}
+
+.row-sel-badge {
+    width: 18pt;
+    height: 18pt;
+    min-width: 18pt;
+    min-height: 18pt;
+    padding: 0pt;
+    border-radius: 9pt;
+}
+
+.list-name-wrap {
+    display: flex;
+    direction: row;
+    align: center;
+    grow: 1;
+    overflow: clip;
 }
 
 .list-row-name {
-    grow: 1;
-    text-align: start;
+    font-size: 13pt;
+    padding: 1pt 5pt;
     text-overflow: ellipsis;
 }
 
 .list-row-size {
-    width: 82pt;
+    width: 90pt;
     shrink: 0;
     text-align: end;
 }
 
 .list-row-type {
-    width: 118pt;
+    width: 134pt;
     shrink: 0;
     text-align: start;
     text-overflow: ellipsis;
 }
 
-/* Miller Columns View (Parent | Current | Child Folder or 64pt Preview Inspector) */
+.list-row-rev {
+    width: 104pt;
+    shrink: 0;
+    text-align: end;
+    text-overflow: ellipsis;
+}
+
+/* ---- Miller Columns (Headerless Flow) & DetailsColumn ---- */
 
 .miller-columns {
     display: flex;
@@ -405,8 +652,8 @@ list-box > box {
 .miller-col-parent {
     display: flex;
     direction: column;
-    width: 174pt;
-    min-width: 120pt;
+    width: 210pt;
+    min-width: 140pt;
     shrink: 1;
     background: @view-bg;
     border-right: 1pt @border-subtle;
@@ -415,8 +662,8 @@ list-box > box {
 .miller-col-current {
     display: flex;
     direction: column;
-    width: 204pt;
-    min-width: 140pt;
+    width: 244pt;
+    min-width: 160pt;
     shrink: 1;
     background: @view-bg;
     border-right: 1pt @border-subtle;
@@ -425,94 +672,116 @@ list-box > box {
 .miller-right-pane {
     display: flex;
     direction: column;
-    width: 174pt;
-    min-width: 150pt;
+    min-width: 210pt;
     grow: 1;
     shrink: 1;
     background: @view-bg;
 }
 
-.miller-col-header {
-    display: flex;
-    direction: row;
-    align: center;
-    padding: 5pt 12pt;
-    min-height: 26pt;
-    background: @window-bg;
-    border-bottom: 1pt @border-subtle;
-}
-
-.miller-col-title {
-    font-weight: semibold;
-    text-overflow: ellipsis;
-    grow: 1;
-}
-
 .miller-list {
+    display: flex;
+    direction: column;
     padding: 4pt;
     gap: 1pt;
 }
 
-.miller-list > box {
-    min-height: 28pt;
-    padding: 4pt 8pt;
+.miller-row {
+    display: flex;
+    direction: row;
+    align: center;
     gap: 6pt;
+    padding: 4pt 8pt;
+    border-radius: 4pt;
+    border: 1pt transparent;
+    cursor: pointer;
+}
+
+.miller-z16 > .miller-row { min-height: 26pt; }
+.miller-z24 > .miller-row { min-height: 32pt; }
+.miller-z32 > .miller-row { min-height: 40pt; }
+.miller-z48 > .miller-row { min-height: 54pt; }
+
+.miller-row:hover {
+    background: @hover-tint;
+}
+
+.miller-row-active {
+    background: @accent-bg;
+    border: 1pt @accent-border;
+}
+
+.miller-row-active:hover {
+    background: @accent-bg;
+    border: 1pt @accent;
+}
+
+.miller-row-ancestor {
+    background: @hover-tint;
+    border: 1pt @border-subtle;
 }
 
 .miller-row-name {
     grow: 1;
+    font-size: 13pt;
+    padding: 1pt 4pt;
     text-overflow: ellipsis;
 }
 
-/* File Preview & Metadata Inspector */
+.miller-chevron {
+    opacity: 0.45;
+}
 
-.inspector-box {
+.details-column {
     display: flex;
     direction: column;
     align: center;
-    padding: 20pt 18pt;
-    gap: 8pt;
+    padding: 16pt 18pt;
+    gap: 12pt;
+}
+
+.details-preview-card {
+    display: flex;
+    direction: column;
+    align: center;
+    justify: center;
+    width: 196pt;
+    height: 196pt;
+    padding: 10pt;
+    border-radius: 6pt;
 }
 
 .insp-media {
-    width: 64pt;
-    height: 64pt;
+    width: 160pt;
+    height: 160pt;
     shrink: 0;
 }
 
-.insp-title {
-    text-align: center;
-    text-overflow: wrap;
+.details-meta-grid {
+    display: flex;
+    direction: column;
     width: 100%;
-    max-height: 40pt;
-}
-
-.insp-kind {
-    text-align: center;
-}
-
-.insp-sep {
-    width: 100%;
+    gap: 6pt;
 }
 
 .insp-meta-row {
     display: flex;
     direction: row;
     align: center;
-    justify: between;
     gap: 8pt;
     width: 100%;
 }
 
 .insp-key {
-    font-weight: semibold;
-    width: 62pt;
+    width: 72pt;
     shrink: 0;
+    text-align: end;
+    color: @text-secondary;
 }
 
 .insp-val {
     grow: 1;
-    text-align: end;
+    font-size: 12pt;
+    text-align: start;
     text-overflow: ellipsis;
 }
 
@@ -520,38 +789,408 @@ list-box > box {
     display: flex;
     direction: row;
     align: center;
-    justify: center;
+    justify: end;
     gap: 8pt;
-    margin: 10pt 0pt 0pt 0pt;
+    width: 100%;
+    margin: 4pt 0pt 0pt 0pt;
 }
 
-/* Empty State & Status Bar */
+/* ---- Empty States & Floating Status Pill ---- */
 
 .empty-box {
+    display: flex;
+    direction: column;
     align: center;
     justify: center;
     padding: 48pt 24pt;
-    gap: 10pt;
+    gap: 12pt;
 }
 
-.status-bar {
+.empty-title {
+    font-size: 20pt;
+    font-weight: regular;
+    color: @text-secondary;
+    text-align: center;
+    text-overflow: wrap;
+}
+
+.empty-sub {
+    text-align: center;
+    text-overflow: wrap;
+}
+
+.floating-status-pill {
+    display: flex;
+    direction: row;
+    align: center;
+    padding: 4pt 12pt;
+    margin: 0pt 0pt 10pt 0pt;
+    max-width: 560pt;
+    background: @window-bg;
+    border: 1pt @border-subtle;
+    border-radius: 12pt;
+    shadow: 0pt 2pt 6pt @shadow-subtle;
+}
+
+.floating-status-text {
+    font-size: 12pt;
+    color: @text-primary;
+    text-overflow: ellipsis;
+}
+
+/* ---- Declarative Popovers & Modals (AppMenu, SearchResults, Properties, Bulk Rename, Conflict) ---- */
+
+.app-menu-overlay {
+    display: flex;
+    direction: column;
+    align: end;
+    justify: start;
+    width: 100%;
+    height: 100%;
+    margin: 1pt 0pt 0pt 0pt;
+    padding: 4pt 8pt 0pt 0pt;
+    background: transparent;
+}
+
+.popover-card {
+    display: flex;
+    direction: column;
+    width: 268pt;
+    padding: 10pt 12pt;
+    gap: 6pt;
+    background: @view-bg;
+    border: 1pt @border-subtle;
+    border-radius: 6pt;
+    inner-highlight: 1pt @inner-highlight;
+    shadow: 0pt 4pt 14pt @shadow-elevated;
+}
+
+.popover-btn-row {
+    width: 100%;
+}
+
+.popover-seg-btn {
+    grow: 1;
+    min-height: 28pt;
+    padding: 4pt 8pt;
+    font-size: 12pt;
+}
+
+.popover-zoom-pct {
+    min-width: 58pt;
+}
+
+.popover-sep {
+    margin: 3pt 0pt;
+}
+
+.popover-switch-row {
     display: flex;
     direction: row;
     align: center;
     justify: between;
-    gap: 12pt;
-    padding: 5pt 12pt;
-    min-height: 24pt;
-    background: @window-bg;
-    border-top: 1pt @border-subtle;
+    gap: 8pt;
+    padding: 2pt 0pt;
 }
 
-.status-left {
+.popover-switch-text {
+    display: flex;
+    direction: column;
+    grow: 1;
+    gap: 1pt;
+}
+
+.popover-row-title {
+    font-size: 13pt;
+    color: @text-primary;
+}
+
+.popover-grow {
+    grow: 1;
+}
+
+.popover-section-hdr {
+    font-size: 11pt;
+    font-weight: bold;
+    color: @text-secondary;
+    margin: 2pt 0pt;
+}
+
+.popover-check-row {
+    display: flex;
+    direction: row;
+    align: center;
+    justify: between;
+    gap: 8pt;
+}
+
+.keycap {
+    font-size: 11pt;
+    font-weight: medium;
+    color: @text-secondary;
+    background: @window-bg;
+    border: 1pt @border-subtle;
+    border-radius: 3pt;
+    padding: 1pt 5pt;
+}
+
+.popover-quick-row {
+    display: flex;
+    direction: row;
+    align: center;
+    gap: 6pt;
+}
+
+.search-popover-overlay {
+    display: flex;
+    direction: column;
+    align: center;
+    justify: start;
+    width: 100%;
+    height: 100%;
+    margin: 1pt 0pt 0pt 0pt;
+    padding: 2pt 12pt 0pt 12pt;
+    background: transparent;
+}
+
+.search-popover-card {
+    display: flex;
+    direction: column;
+    width: 440pt;
+    max-height: 360pt;
+    padding: 6pt;
+    background: @view-bg;
+    border: 1pt @border-subtle;
+    border-radius: 6pt;
+    shadow: 0pt 4pt 14pt @shadow-elevated;
+}
+
+.search-results-scroll {
+    max-height: 344pt;
+}
+
+.search-results-list {
+    display: flex;
+    direction: column;
+    gap: 2pt;
+}
+
+.search-group-hdr {
+    font-size: 11pt;
+    font-weight: bold;
+    color: @text-secondary;
+    padding: 6pt 8pt 2pt 8pt;
+}
+
+.search-result-row {
+    display: flex;
+    direction: row;
+    align: center;
+    gap: 8pt;
+    padding: 5pt 10pt;
+    border-radius: 4pt;
+    cursor: pointer;
+}
+
+.search-result-row:hover {
+    background: @hover-tint;
+}
+
+.search-result-active {
+    background: @accent-bg;
+    border: 1pt @accent-border;
+}
+
+.search-res-name {
+    grow: 1;
+    font-size: 13pt;
+    text-overflow: ellipsis;
+}
+
+.search-res-path {
+    max-width: 160pt;
+    text-align: end;
+    text-overflow: ellipsis;
+}
+
+.modal-backdrop {
+    display: flex;
+    direction: column;
+    align: center;
+    justify: center;
+    width: 100%;
+    height: 100%;
+    margin: 1pt 0pt 0pt 0pt;
+    background: rgba(0, 0, 0, 0.28);
+}
+
+.modal-card {
+    display: flex;
+    direction: column;
+    padding: 16pt;
+    gap: 10pt;
+    background: @window-bg;
+    border: 1pt @border-subtle;
+    border-radius: 6pt;
+    inner-highlight: 1pt @inner-highlight;
+    shadow: 0pt 6pt 20pt @shadow-elevated;
+}
+
+.props-card {
+    width: 412pt;
+}
+
+.bulk-card {
+    width: 484pt;
+}
+
+.conflict-card {
+    width: 432pt;
+}
+
+.modal-header-row {
+    display: flex;
+    direction: row;
+    align: center;
+    gap: 12pt;
+}
+
+.modal-header-meta {
+    display: flex;
+    direction: column;
+    grow: 1;
+    gap: 3pt;
+}
+
+.props-name-input {
+    min-height: 28pt;
+    font-size: 14pt;
+    font-weight: semibold;
+}
+
+.props-tab-body {
+    display: flex;
+    direction: column;
+    gap: 6pt;
+    padding: 8pt 4pt;
+}
+
+.props-key {
+    width: 96pt;
+    shrink: 0;
+    text-align: end;
+    color: @text-secondary;
+}
+
+.props-usage-box {
+    display: flex;
+    direction: column;
+    gap: 4pt;
+    margin: 8pt 0pt 0pt 0pt;
+}
+
+.props-usage-bar {
+    height: 6pt;
+    min-height: 6pt;
+    border-radius: 3pt;
+    background: @accent-500;
+}
+
+.modal-footer {
+    display: flex;
+    direction: row;
+    align: center;
+    justify: end;
+    gap: 8pt;
+    margin: 4pt 0pt 0pt 0pt;
+}
+
+.bulk-title-row {
+    display: flex;
+    direction: row;
+    align: center;
+    justify: between;
+}
+
+.bulk-control-row {
+    display: flex;
+    direction: row;
+    align: center;
+    gap: 8pt;
+}
+
+.bulk-lbl {
+    width: 68pt;
+    shrink: 0;
+}
+
+.bulk-input {
+    grow: 1;
+    min-height: 26pt;
+    padding: 2pt 8pt;
+    font-size: 12pt;
+}
+
+.bulk-preview-scroll {
+    height: 170pt;
+    min-height: 120pt;
+    max-height: 200pt;
+    background: @view-bg;
+    border: 1pt @border-subtle;
+    border-radius: 4pt;
+}
+
+.bulk-preview-list {
+    display: flex;
+    direction: column;
+    padding: 4pt;
+    gap: 2pt;
+}
+
+.bulk-preview-row {
+    display: flex;
+    direction: row;
+    align: center;
+    gap: 6pt;
+    padding: 3pt 6pt;
+    border-radius: 3pt;
+}
+
+.bulk-old {
+    width: 150pt;
+    shrink: 0;
+    text-overflow: ellipsis;
+}
+
+.bulk-new {
     grow: 1;
     text-overflow: ellipsis;
 }
 
-.status-right {
-    text-align: end;
-    shrink: 0;
+.bulk-badge-ok {
+    font-size: 10pt;
+    font-weight: semibold;
+    color: #206B00;
+}
+
+.bulk-badge-same {
+    font-size: 10pt;
+    font-weight: semibold;
+    color: @text-secondary;
+}
+
+.bulk-badge-err {
+    font-size: 10pt;
+    font-weight: semibold;
+    color: @destructive-text;
+}
+
+.conflict-compare {
+    display: flex;
+    direction: column;
+    gap: 4pt;
+    padding: 8pt;
+    background: @view-bg;
+    border: 1pt @border-subtle;
+    border-radius: 4pt;
 }

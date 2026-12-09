@@ -1,178 +1,420 @@
-<window id="files-window" title="Files" width="960" height="600" min-width="680" min-height="420">
+<window id="files-window" title="Files" width="1000" height="680" min-width="500" min-height="300">
     <header-bar>
-        <box slot="start" class="linked">
-            <button id="btn-back" class="tool-btn" icon="go-previous-symbolic" tooltip="Go Back (Alt+Left)" disabled="true" on-click="on_nav_back"/>
-            <button id="btn-forward" class="tool-btn" icon="go-next-symbolic" tooltip="Go Forward (Alt+Right)" disabled="true" on-click="on_nav_forward"/>
-        </box>
-        <mode-buttons id="view-switcher" slot="start" items="icon:view-grid-symbolic|icon:view-list-symbolic|icon:view-dual-symbolic" selected="0" tooltip="Switch View Mode (Ctrl+1/2/3)" on-change="on_view_mode"/>
+        <button id="btn-back" slot="start" class="flat nav-btn" icon="go-previous-symbolic" tooltip="Previous (Alt+Left)" disabled="true" on-click="on_nav_back" on-context-menu="on_back_history_menu"/>
+        <button id="btn-forward" slot="start" class="flat nav-btn" icon="go-next-symbolic" tooltip="Next (Alt+Right)" disabled="true" on-click="on_nav_forward" on-context-menu="on_forward_history_menu"/>
+        <mode-buttons id="view-switcher" slot="start" class="view-switcher" items="icon:view-grid-symbolic|icon:view-list-symbolic|icon:view-column-symbolic" selected="0" tooltip="Switch View Mode (Ctrl+1/2/3)" on-change="on_view_mode"/>
 
         <box slot="center" id="location-bar" class="location-bar">
-            <box id="breadcrumb-bar" class="path-bar" on-click="on_open_path_edit">
+            <box id="breadcrumb-bar" class="loc-row">
                 <box id="crumb-list" class="crumb-list"/>
-                <button id="btn-path-edit" class="flat path-edit-btn" icon="document-edit-symbolic" tooltip="Edit Location (Ctrl+L)" on-click="on_toggle_path_edit"/>
+                <box id="crumb-spacer" class="crumb-spacer" tooltip="Search or Type Path" on-click="on_open_path_edit">
+                    <label id="crumb-placeholder" class="loc-placeholder hidden">Search or Type Path</label>
+                </box>
+                <button id="btn-loc-refresh" class="flat loc-action-btn" icon="view-refresh-symbolic" tooltip="Reload this folder (F5)" on-click="on_refresh_click"/>
             </box>
-            <text-field id="path-input" class="location-input hidden" value="/" placeholder="Enter folder path..." on-input="on_path_input" on-submit="on_path_submit"/>
-            <search-field id="search-input" class="location-search hidden" value="" placeholder="Search this folder..." on-input="on_search_input" on-submit="on_search_submit"/>
+            <box id="path-edit-bar" class="loc-row hidden">
+                <text-field id="path-input" class="loc-entry" value="/" placeholder="Search or Type Path" on-input="on_path_input" on-submit="on_path_submit"/>
+                <button id="btn-path-complete" class="flat loc-hint-btn hidden" tooltip="Accept folder completion (Tab)" on-click="on_accept_completion"/>
+                <button id="btn-loc-go" class="flat loc-action-btn" icon="go-jump-symbolic" tooltip="Navigate to path (Enter)" on-click="on_path_go_click"/>
+            </box>
+            <box id="search-bar" class="loc-row hidden">
+                <icon name="edit-find-symbolic" size="16"/>
+                <text-field id="search-input" class="loc-entry" value="" placeholder="Search or Type Path" on-input="on_search_input" on-submit="on_search_submit"/>
+                <button id="btn-loc-clear" class="flat loc-action-btn" icon="edit-clear-symbolic" tooltip="Clear search (Escape)" on-click="on_clear_search"/>
+            </box>
         </box>
 
-        <button id="btn-search" slot="end" class="tool-btn flat" icon="edit-find-symbolic" tooltip="Search Folder (Ctrl+F)" on-click="on_toggle_search"/>
-        <button id="btn-menu" slot="end" class="tool-btn flat" icon="open-menu-symbolic" tooltip="Folder Menu" on-click="on_open_app_menu"/>
+        <button id="btn-menu" slot="end" class="flat nav-btn" icon="open-menu-symbolic" tooltip="Application Menu" on-click="on_toggle_app_menu"/>
     </header-bar>
 
     <overlay>
         <box class="app-body">
-            <box id="tab-bar" class="tab-bar hidden">
-                <box id="tab-list" class="tab-list"/>
-                <button id="btn-new-tab" class="flat tab-add-btn" icon="tab-new-symbolic" tooltip="New Tab (Ctrl+T)" on-click="on_new_tab"/>
-            </box>
-
-            <box id="prompt-bar" class="prompt-bar hidden">
-                <icon id="prompt-icon" name="folder-new-symbolic" size="16"/>
-                <label id="prompt-label" class="prompt-label">New Folder:</label>
-                <text-field id="prompt-input" class="prompt-input" value="" placeholder="Enter name..." on-input="on_prompt_input" on-submit="on_prompt_submit"/>
-                <button id="btn-prompt-cancel" class="compact-btn" on-click="on_prompt_cancel">Cancel</button>
-                <button id="btn-prompt-ok" class="compact-btn suggested" on-click="on_prompt_confirm">Create</button>
-            </box>
-
-            <split-pane id="main-split" position="196">
-                <box class="sidebar">
-                    <box class="sidebar-top">
-                        <label class="sidebar-heading">BOOKMARKS</label>
-                        <list-box id="places-list">
-                            <box id="place-home" on-click="on_place_home">
+            <split-pane id="main-split" position="191">
+                <scroll-view id="sidebar-scroll" class="sidebar">
+                    <box id="hdr-bookmarks" class="sidebar-section-hdr" tooltip="Common places plus saved folders" on-click="on_toggle_bookmarks_section">
+                        <label class="sidebar-heading">Bookmarks</label>
+                        <icon id="chev-bookmarks" name="pan-down-symbolic" size="12"/>
+                    </box>
+                    <box id="bookmarks-group" class="sidebar-group">
+                        <list-box id="places-list" class="sidebar-list">
+                            <box id="place-home" on-click="on_place_home" on-context-menu="on_place_context">
                                 <icon name="user-home-symbolic" size="16"/>
-                                <label>Home</label>
+                                <label class="sidebar-row-label">Home</label>
                             </box>
-                            <box id="place-apps" on-click="on_place_apps">
+                            <box id="place-apps" on-click="on_place_apps" on-context-menu="on_place_context">
                                 <icon name="application-x-executable-symbolic" size="16"/>
-                                <label>Applications</label>
+                                <label class="sidebar-row-label">Applications</label>
                             </box>
-                            <box id="place-settings" on-click="on_place_settings">
+                            <box id="place-settings" on-click="on_place_settings" on-context-menu="on_place_context">
                                 <icon name="preferences-system-symbolic" size="16"/>
-                                <label>Settings</label>
-                            </box>
-                            <box id="place-trash" on-click="on_place_trash">
-                                <icon name="user-trash-symbolic" size="16"/>
-                                <label>Trash</label>
+                                <label class="sidebar-row-label">Settings</label>
                             </box>
                         </list-box>
+                        <list-box id="user-bookmarks-list" class="sidebar-list hidden"/>
+                        <list-box id="trash-list" class="sidebar-list">
+                            <box id="place-trash" on-click="on_place_trash" on-context-menu="on_trash_sidebar_context">
+                                <icon id="place-trash-icon" name="user-trash-symbolic" size="16"/>
+                                <label class="sidebar-row-label">Trash</label>
+                            </box>
+                        </list-box>
+                    </box>
 
-                        <box class="separator"/>
+                    <box class="separator sidebar-sep"/>
 
-                        <label class="sidebar-heading">DEVICES</label>
-                        <list-box id="devices-list">
-                            <box id="place-root" checked="true" on-click="on_place_root">
+                    <box id="hdr-devices" class="sidebar-section-hdr" tooltip="Internal and connected storage devices" on-click="on_toggle_devices_section">
+                        <label class="sidebar-heading">Devices</label>
+                        <icon id="chev-devices" name="pan-down-symbolic" size="12"/>
+                    </box>
+                    <box id="devices-group" class="sidebar-group">
+                        <list-box id="devices-list" class="sidebar-list">
+                            <box id="place-root" class="storage-row" checked="true" on-click="on_place_root" on-context-menu="on_root_sidebar_context">
                                 <icon name="drive-harddisk-symbolic" size="16"/>
-                                <label>Groudon HD</label>
+                                <box class="storage-meta">
+                                    <label class="sidebar-row-label">Groudon HD</label>
+                                    <progress-bar id="disk-usage-bar" class="storage-bar" fraction="0.10"/>
+                                </box>
                             </box>
                         </list-box>
                     </box>
-
-                    <box class="disk-usage-card">
-                        <progress-bar id="disk-usage-bar" fraction="0.10"/>
-                        <label id="disk-usage-label" class="caption">Storage ready</label>
-                    </box>
-                </box>
+                </scroll-view>
 
                 <box id="files-pane" class="files-pane" on-context-menu="on_bg_context_menu">
-                    <stack id="view-stack" active="view-grid-pane">
-                        <box id="view-grid-pane" class="view-pane">
-                            <scroll-view id="grid-scroll" class="view" on-context-menu="on_bg_context_menu">
-                                <box id="grid-empty" class="empty-box hidden">
-                                    <icon name="folder-symbolic" size="48"/>
-                                    <label id="grid-empty-title" class="title-3 dim-label">This Folder is Empty</label>
-                                    <label id="grid-empty-sub" class="caption">Right-click or press Ctrl+Shift+N to create a folder.</label>
-                                </box>
-                                <grid id="icon-grid" class="icon-grid" columns="5" gap="8"/>
-                            </scroll-view>
-                        </box>
-
-                        <box id="view-list-pane" class="view-pane">
-                            <box class="col-header">
-                                <button id="col-sort-name" class="flat col-btn col-name-btn" on-click="on_sort_name">Name</button>
-                                <button id="col-sort-size" class="flat col-btn col-size-btn" on-click="on_sort_size">Size</button>
-                                <button id="col-sort-type" class="flat col-btn col-type-btn" on-click="on_sort_type">Type</button>
-                            </box>
-                            <scroll-view id="list-scroll" class="view" on-context-menu="on_bg_context_menu">
-                                <box id="list-empty" class="empty-box hidden">
-                                    <icon name="folder-symbolic" size="48"/>
-                                    <label id="list-empty-title" class="title-3 dim-label">This Folder is Empty</label>
-                                    <label id="list-empty-sub" class="caption">Right-click or press Ctrl+Shift+N to create a folder.</label>
-                                </box>
-                                <list-box id="file-list" class="file-list"/>
-                            </scroll-view>
-                        </box>
-
-                        <box id="view-miller-pane" class="view-pane">
-                            <box class="miller-columns">
-                                <box id="miller-parent-col" class="miller-col-parent hidden">
-                                    <box class="miller-col-header">
-                                        <label id="miller-parent-title" class="caption miller-col-title">Groudon HD</label>
-                                    </box>
-                                    <scroll-view id="miller-parent-scroll" class="view">
-                                        <list-box id="miller-parent-list" class="miller-list"/>
-                                    </scroll-view>
-                                </box>
-
-                                <box id="miller-current-col" class="miller-col-current">
-                                    <box class="miller-col-header">
-                                        <label id="miller-current-title" class="caption miller-col-title">Groudon HD</label>
-                                    </box>
-                                    <scroll-view id="miller-left-scroll" class="view" on-context-menu="on_bg_context_menu">
-                                        <box id="miller-empty" class="empty-box hidden">
-                                            <icon name="folder-symbolic" size="36"/>
-                                            <label id="miller-empty-title" class="dim-label">Empty Folder</label>
-                                        </box>
-                                        <list-box id="miller-left-list" class="miller-list"/>
-                                    </scroll-view>
-                                </box>
-
-                                <box id="miller-right-pane" class="miller-right-pane">
-                                    <box id="miller-right-header" class="miller-col-header">
-                                        <label id="miller-right-title" class="caption miller-col-title">Inspector</label>
-                                    </box>
-                                    <scroll-view id="miller-right-scroll" class="view" on-context-menu="on_bg_context_menu">
-                                        <box id="miller-inspector" class="inspector-box hidden">
-                                            <vector id="inspector-media" class="insp-media hidden" width="64" height="64"/>
-                                            <icon id="insp-icon" name="text-x-generic" size="64"/>
-                                            <label id="insp-name" class="title-3 insp-title"/>
-                                            <label id="insp-kind" class="caption insp-kind"/>
-                                            <box class="separator insp-sep"/>
-                                            <box class="insp-meta-row">
-                                                <label class="caption insp-key">Size</label>
-                                                <label id="insp-size" class="caption insp-val"/>
-                                            </box>
-                                            <box class="insp-meta-row">
-                                                <label class="caption insp-key">Location</label>
-                                                <label id="insp-path" class="caption monospace insp-val"/>
-                                            </box>
-                                            <box class="insp-meta-row">
-                                                <label class="caption insp-key">Type</label>
-                                                <label id="insp-type-detail" class="caption insp-val"/>
-                                            </box>
-                                            <box class="insp-actions">
-                                                <button id="btn-insp-open" class="suggested compact-btn" icon="document-open-symbolic" on-click="on_insp_open">Open</button>
-                                                <button id="btn-insp-code" class="compact-btn" icon="document-edit-symbolic" on-click="on_insp_open_code">Code</button>
-                                                <button id="btn-insp-delete" class="destructive compact-btn" icon="edit-delete-symbolic" on-click="on_insp_delete">Delete</button>
-                                            </box>
-                                        </box>
-                                        <list-box id="miller-right-list" class="miller-list hidden"/>
-                                        <box id="miller-right-empty" class="empty-box">
-                                            <icon name="folder-symbolic" size="36"/>
-                                            <label id="miller-right-empty-lbl" class="dim-label">Select an item to preview</label>
-                                        </box>
-                                    </scroll-view>
-                                </box>
-                            </box>
-                        </box>
-                    </stack>
-
-                    <box class="status-bar">
-                        <label id="status-bar-text" class="caption status-left">Ready</label>
-                        <label id="status-bar-right" class="caption status-right"/>
+                    <box id="tab-bar" class="tab-bar hidden">
+                        <button id="btn-new-tab" class="flat tab-icon-btn" icon="list-add-symbolic" tooltip="New Tab (Ctrl+T)" on-click="on_new_tab"/>
+                        <box id="tab-list" class="tab-list"/>
+                        <button id="btn-closed-tabs" class="flat tab-icon-btn" icon="document-open-recent-symbolic" tooltip="Closed Tabs (Ctrl+Shift+T)" disabled="true" on-click="on_open_closed_tabs_menu"/>
                     </box>
+
+                    <box id="trash-bar" class="trash-bar hidden">
+                        <label id="trash-bar-info" class="caption trash-bar-info">Trash</label>
+                        <button id="btn-trash-restore" class="compact-btn" on-click="on_trash_restore_action">Restore All</button>
+                        <button id="btn-trash-empty" class="compact-btn destructive" on-click="on_trash_empty_action">Empty the Trash</button>
+                    </box>
+
+                    <box id="prompt-bar" class="prompt-bar hidden">
+                        <icon id="prompt-icon" name="folder-new-symbolic" size="16"/>
+                        <label id="prompt-label" class="prompt-label">New Folder:</label>
+                        <text-field id="prompt-input" class="prompt-input" value="" placeholder="Enter name..." on-input="on_prompt_input" on-submit="on_prompt_submit"/>
+                        <button id="btn-prompt-cancel" class="compact-btn" on-click="on_prompt_cancel">Cancel</button>
+                        <button id="btn-prompt-ok" class="compact-btn suggested" on-click="on_prompt_confirm">Create</button>
+                    </box>
+
+                    <overlay id="content-overlay">
+                        <stack id="view-stack" active="view-grid-pane">
+                            <box id="view-grid-pane" class="view-pane">
+                                <scroll-view id="grid-scroll" class="view" on-context-menu="on_bg_context_menu">
+                                    <box id="grid-empty" class="empty-box hidden">
+                                        <icon id="grid-empty-icon" name="folder-symbolic" size="48"/>
+                                        <label id="grid-empty-title" class="empty-title">This Folder does not contain any files</label>
+                                        <label id="grid-empty-sub" class="caption empty-sub">Right-click or press Ctrl+Shift+N to create a folder.</label>
+                                        <button id="btn-grid-show-hidden" class="compact-btn hidden" on-click="on_toggle_folder_hidden">Show</button>
+                                    </box>
+                                    <grid id="icon-grid" class="icon-grid grid-z64" columns="5" gap="17"/>
+                                </scroll-view>
+                            </box>
+
+                            <box id="view-list-pane" class="view-pane">
+                                <box class="col-header">
+                                    <box id="col-sort-name" class="col-hdr-cell col-name-cell" on-click="on_sort_name">
+                                        <label class="col-hdr-label">Filename</label>
+                                        <icon id="sort-icon-name" name="pan-up-symbolic" size="12"/>
+                                    </box>
+                                    <box id="col-sort-size" class="col-hdr-cell col-size-cell" on-click="on_sort_size">
+                                        <label class="col-hdr-label col-hdr-end">Size</label>
+                                        <icon id="sort-icon-size" class="hidden" name="pan-up-symbolic" size="12"/>
+                                    </box>
+                                    <box id="col-sort-type" class="col-hdr-cell col-type-cell" on-click="on_sort_type">
+                                        <label class="col-hdr-label">Type</label>
+                                        <icon id="sort-icon-type" class="hidden" name="pan-up-symbolic" size="12"/>
+                                    </box>
+                                    <box id="col-sort-kind" class="col-hdr-cell col-rev-cell" on-click="on_sort_kind">
+                                        <label class="col-hdr-label col-hdr-end">Kind</label>
+                                        <icon id="sort-icon-kind" class="hidden" name="pan-up-symbolic" size="12"/>
+                                    </box>
+                                </box>
+                                <scroll-view id="list-scroll" class="view" on-context-menu="on_bg_context_menu">
+                                    <box id="list-empty" class="empty-box hidden">
+                                        <icon id="list-empty-icon" name="folder-symbolic" size="48"/>
+                                        <label id="list-empty-title" class="empty-title">This Folder does not contain any files</label>
+                                        <label id="list-empty-sub" class="caption empty-sub">Right-click or press Ctrl+Shift+N to create a folder.</label>
+                                        <button id="btn-list-show-hidden" class="compact-btn hidden" on-click="on_toggle_folder_hidden">Show</button>
+                                    </box>
+                                    <box id="file-list" class="file-list list-z32"/>
+                                </scroll-view>
+                            </box>
+
+                            <box id="view-miller-pane" class="view-pane">
+                                <box class="miller-columns">
+                                    <box id="miller-parent-col" class="miller-col-parent hidden">
+                                        <scroll-view id="miller-parent-scroll" class="view">
+                                            <box id="miller-parent-list" class="miller-list miller-z32"/>
+                                        </scroll-view>
+                                    </box>
+
+                                    <box id="miller-current-col" class="miller-col-current">
+                                        <scroll-view id="miller-left-scroll" class="view" on-context-menu="on_bg_context_menu">
+                                            <box id="miller-empty" class="empty-box hidden">
+                                                <icon name="folder-symbolic" size="36"/>
+                                                <label id="miller-empty-title" class="dim-label">This Folder does not contain any files</label>
+                                                <button id="btn-miller-show-hidden" class="compact-btn hidden" on-click="on_toggle_folder_hidden">Show</button>
+                                            </box>
+                                            <box id="miller-left-list" class="miller-list miller-z32"/>
+                                        </scroll-view>
+                                    </box>
+
+                                    <box id="miller-right-pane" class="miller-right-pane">
+                                        <scroll-view id="miller-right-scroll" class="view" on-context-menu="on_bg_context_menu">
+                                            <box id="miller-inspector" class="details-column hidden">
+                                                <box id="insp-preview-card" class="card details-preview-card checkerboard-dark">
+                                                    <vector id="inspector-media" class="insp-media hidden" width="160" height="160"/>
+                                                    <icon id="insp-icon" name="text-x-generic" size="64"/>
+                                                </box>
+                                                <box class="details-meta-grid">
+                                                    <box class="insp-meta-row">
+                                                        <label class="caption insp-key">Name:</label>
+                                                        <label id="insp-name" class="insp-val"/>
+                                                    </box>
+                                                    <box class="insp-meta-row">
+                                                        <label class="caption insp-key">Size:</label>
+                                                        <label id="insp-size" class="insp-val"/>
+                                                    </box>
+                                                    <box class="insp-meta-row">
+                                                        <label class="caption insp-key">Type:</label>
+                                                        <label id="insp-kind" class="insp-val"/>
+                                                    </box>
+                                                    <box id="insp-res-row" class="insp-meta-row hidden">
+                                                        <label class="caption insp-key">Resolution:</label>
+                                                        <label id="insp-res" class="insp-val"/>
+                                                    </box>
+                                                    <box class="insp-meta-row">
+                                                        <label class="caption insp-key">Location:</label>
+                                                        <label id="insp-path" class="monospace insp-val"/>
+                                                    </box>
+                                                    <box class="insp-meta-row">
+                                                        <label class="caption insp-key">Storage:</label>
+                                                        <label id="insp-type-detail" class="insp-val"/>
+                                                    </box>
+                                                </box>
+                                                <box class="insp-actions">
+                                                    <button id="btn-insp-open" class="suggested compact-btn" icon="document-open-symbolic" on-click="on_insp_open">Open</button>
+                                                    <button id="btn-insp-code" class="compact-btn hidden" icon="document-edit-symbolic" on-click="on_insp_open_code">Code</button>
+                                                    <button id="btn-insp-props" class="compact-btn" on-click="on_insp_properties">Properties…</button>
+                                                </box>
+                                            </box>
+                                            <box id="miller-right-list" class="miller-list miller-z32 hidden"/>
+                                            <box id="miller-right-empty" class="empty-box">
+                                                <icon name="folder-symbolic" size="36"/>
+                                                <label id="miller-right-empty-lbl" class="dim-label">Select an item to preview</label>
+                                            </box>
+                                        </scroll-view>
+                                    </box>
+                                </box>
+                            </box>
+
+                            <box id="view-not-found-pane" class="view-pane view">
+                                <box class="empty-box">
+                                    <icon name="folder-new" size="48"/>
+                                    <label class="title-1 dim-label">This Folder Does Not Exist</label>
+                                    <label id="not-found-sub" class="caption empty-sub">The folder can&apos;t be found.</label>
+                                    <button id="btn-create-missing" class="suggested" icon="folder-new-symbolic" on-click="on_create_missing_folder">Create</button>
+                                </box>
+                            </box>
+                        </stack>
+
+                        <box id="floating-status-pill" class="floating-status-pill hidden">
+                            <label id="floating-status-text" class="caption floating-status-text"/>
+                        </box>
+                    </overlay>
                 </box>
             </split-pane>
+        </box>
+
+        <box id="app-menu-overlay" class="app-menu-overlay hidden" on-click="on_close_all_overlays">
+            <box id="app-menu-card" class="popover-card" on-click="on_noop">
+                <box class="linked popover-btn-row">
+                    <button id="btn-zoom-out" class="popover-seg-btn" icon="zoom-out-symbolic" tooltip="Zoom Out (Ctrl+-)" on-click="on_zoom_out"/>
+                    <button id="btn-zoom-reset" class="popover-seg-btn popover-zoom-pct" tooltip="Zoom Default (Ctrl+0)" on-click="on_zoom_reset">100%</button>
+                    <button id="btn-zoom-in" class="popover-seg-btn" icon="zoom-in-symbolic" tooltip="Zoom In (Ctrl++)" on-click="on_zoom_in"/>
+                </box>
+                <box class="linked popover-btn-row">
+                    <button id="btn-undo" class="popover-seg-btn" icon="edit-undo-symbolic" tooltip="No operation to undo" disabled="true" on-click="on_undo_click"/>
+                    <button id="btn-redo" class="popover-seg-btn" icon="edit-redo-symbolic" tooltip="No operation to redo" disabled="true" on-click="on_redo_click"/>
+                </box>
+                <box class="separator popover-sep"/>
+                <box class="popover-switch-row">
+                    <box class="popover-switch-text">
+                        <label class="popover-row-title">Double-click to Navigate</label>
+                        <label class="caption">Single-click selects folders</label>
+                    </box>
+                    <switch id="sw-dblclick" on-toggle="on_toggle_dblclick"/>
+                </box>
+                <box class="popover-switch-row">
+                    <label class="popover-row-title popover-grow">Sort Folders before Files</label>
+                    <switch id="sw-dirs-first" checked="true" on-toggle="on_toggle_dirs_first"/>
+                </box>
+                <box class="separator popover-sep"/>
+                <label class="popover-section-hdr">Show in View</label>
+                <box class="popover-check-row">
+                    <check-box id="chk-hidden" class="popover-grow" on-toggle="on_toggle_hidden_chk">Hidden Files</check-box>
+                    <label class="keycap">Ctrl+H</label>
+                </box>
+                <box class="popover-check-row">
+                    <check-box id="chk-preview" class="popover-grow" checked="true" on-toggle="on_toggle_preview_chk">File Preview (Column View)</check-box>
+                </box>
+                <box class="separator popover-sep"/>
+                <box class="popover-quick-row">
+                    <button id="btn-menu-new-folder" class="compact-btn popover-grow" icon="folder-new-symbolic" on-click="on_menu_new_folder">New Folder</button>
+                    <button id="btn-menu-terminal" class="compact-btn popover-grow" icon="utilities-terminal-symbolic" on-click="on_menu_terminal">Terminal</button>
+                </box>
+            </box>
+        </box>
+
+        <box id="search-popover-overlay" class="search-popover-overlay hidden" on-click="on_close_search_popover">
+            <box id="search-popover-card" class="search-popover-card" on-click="on_noop">
+                <scroll-view id="search-results-scroll" class="search-results-scroll">
+                    <box id="search-results-list" class="search-results-list"/>
+                </scroll-view>
+            </box>
+        </box>
+
+        <box id="props-overlay" class="modal-backdrop hidden" on-click="on_close_all_overlays">
+            <box id="props-card" class="modal-card props-card" on-click="on_noop">
+                <box class="modal-header-row">
+                    <icon id="props-icon" name="folder" size="48"/>
+                    <box class="modal-header-meta">
+                        <text-field id="props-name-input" class="props-name-input" value="" placeholder="Name" on-input="on_props_name_input" on-submit="on_props_name_submit"/>
+                        <label id="props-multi-title" class="title-2 hidden"/>
+                        <label id="props-subtitle" class="caption"/>
+                    </box>
+                </box>
+                <mode-buttons id="props-tabs" items="General|Storage &amp; Capabilities" selected="0" on-change="on_props_tab_change"/>
+                <stack id="props-stack" active="props-tab-general">
+                    <box id="props-tab-general" class="props-tab-body">
+                        <label class="popover-section-hdr">Info</label>
+                        <box class="insp-meta-row">
+                            <label class="caption props-key">Size:</label>
+                            <label id="props-size" class="insp-val"/>
+                        </box>
+                        <box class="insp-meta-row">
+                            <label class="caption props-key">Type:</label>
+                            <label id="props-type" class="insp-val"/>
+                        </box>
+                        <box id="props-contains-row" class="insp-meta-row hidden">
+                            <label class="caption props-key">Contains:</label>
+                            <label id="props-contains" class="insp-val"/>
+                        </box>
+                        <box id="props-res-row" class="insp-meta-row hidden">
+                            <label class="caption props-key">Resolution:</label>
+                            <label id="props-res" class="insp-val"/>
+                        </box>
+                        <box class="insp-meta-row">
+                            <label class="caption props-key">Location:</label>
+                            <label id="props-location" class="monospace insp-val"/>
+                        </box>
+                        <box id="props-usage-box" class="props-usage-box hidden">
+                            <label class="popover-section-hdr">Device Usage</label>
+                            <progress-bar id="props-usage-bar" class="props-usage-bar" fraction="0.10"/>
+                            <label id="props-usage-caption" class="caption"/>
+                        </box>
+                    </box>
+                    <box id="props-tab-storage" class="props-tab-body">
+                        <label class="popover-section-hdr">GFS Copy-on-Write Storage</label>
+                        <box class="insp-meta-row">
+                            <label class="caption props-key">Filesystem:</label>
+                            <label class="insp-val">GFS (Atomic CoW)</label>
+                        </box>
+                        <box class="insp-meta-row">
+                            <label class="caption props-key">Object Kind:</label>
+                            <label id="props-obj-kind" class="insp-val"/>
+                        </box>
+                        <box class="insp-meta-row">
+                            <label class="caption props-key">Isolation:</label>
+                            <label id="props-isolation" class="insp-val"/>
+                        </box>
+                        <box class="insp-meta-row">
+                            <label class="caption props-key">Capability:</label>
+                            <label class="monospace insp-val">storage_folder (scoped)</label>
+                        </box>
+                        <box class="insp-meta-row">
+                            <label class="caption props-key">Volume:</label>
+                            <label id="props-volume-cap" class="insp-val">Groudon HD (16 MiB)</label>
+                        </box>
+                    </box>
+                </stack>
+                <box class="modal-footer">
+                    <button id="btn-props-close" class="compact-btn" on-click="on_close_all_overlays">Close</button>
+                </box>
+            </box>
+        </box>
+
+        <box id="bulk-rename-overlay" class="modal-backdrop hidden" on-click="on_close_all_overlays">
+            <box id="bulk-rename-card" class="modal-card bulk-card" on-click="on_noop">
+                <box class="bulk-title-row">
+                    <label class="title-3">Bulk Rename</label>
+                    <label id="bulk-subtitle" class="caption"/>
+                </box>
+                <box class="bulk-control-row">
+                    <label class="caption bulk-lbl">Basename:</label>
+                    <mode-buttons id="bulk-mode" items="Keep|Replace|Modify" selected="0" on-change="on_bulk_mode_change"/>
+                </box>
+                <box id="bulk-replace-row" class="bulk-control-row hidden">
+                    <label class="caption bulk-lbl">New Name:</label>
+                    <text-field id="bulk-replace-input" class="bulk-input" value="" placeholder="Base name..." on-input="on_bulk_replace_input" on-submit="on_bulk_apply"/>
+                </box>
+                <box id="bulk-modify-row" class="bulk-control-row hidden">
+                    <text-field id="bulk-find-input" class="bulk-input" value="" placeholder="Find text..." on-input="on_bulk_find_input"/>
+                    <text-field id="bulk-sub-input" class="bulk-input" value="" placeholder="Replace with..." on-input="on_bulk_sub_input"/>
+                </box>
+                <box class="bulk-control-row">
+                    <text-field id="bulk-prefix-input" class="bulk-input" value="" placeholder="Prefix..." on-input="on_bulk_prefix_input"/>
+                    <text-field id="bulk-suffix-input" class="bulk-input" value="" placeholder="Suffix..." on-input="on_bulk_suffix_input"/>
+                </box>
+                <box class="bulk-control-row">
+                    <check-box id="bulk-seq-chk" class="popover-grow" on-toggle="on_bulk_seq_toggle">Number sequence</check-box>
+                    <label class="caption">Start:</label>
+                    <spin-button id="bulk-seq-start" min="1" max="999" step="1" value="1" on-change="on_bulk_seq_start"/>
+                </box>
+                <scroll-view id="bulk-preview-scroll" class="bulk-preview-scroll">
+                    <box id="bulk-preview-list" class="bulk-preview-list"/>
+                </scroll-view>
+                <box class="modal-footer">
+                    <label id="bulk-status" class="caption popover-grow"/>
+                    <button id="btn-bulk-cancel" class="compact-btn" on-click="on_close_all_overlays">Cancel</button>
+                    <button id="btn-bulk-apply" class="compact-btn suggested" on-click="on_bulk_apply">Rename</button>
+                </box>
+            </box>
+        </box>
+
+        <box id="conflict-overlay" class="modal-backdrop hidden">
+            <box id="conflict-card" class="modal-card conflict-card" on-click="on_noop">
+                <box class="modal-header-row">
+                    <icon name="dialog-warning-symbolic" size="32"/>
+                    <box class="modal-header-meta">
+                        <label id="conflict-title" class="title-3">Replace existing file?</label>
+                        <label id="conflict-desc" class="caption"/>
+                    </box>
+                </box>
+                <box class="conflict-compare">
+                    <box class="insp-meta-row">
+                        <label class="caption props-key">Original:</label>
+                        <label id="conflict-orig-info" class="insp-val"/>
+                    </box>
+                    <box class="insp-meta-row">
+                        <label class="caption props-key">Incoming:</label>
+                        <label id="conflict-src-info" class="insp-val"/>
+                    </box>
+                </box>
+                <box class="bulk-control-row">
+                    <text-field id="conflict-rename-input" class="bulk-input" value="" placeholder="New name..." on-input="on_conflict_rename_input" on-submit="on_conflict_rename_btn"/>
+                    <button id="btn-conflict-rename" class="compact-btn" on-click="on_conflict_rename_btn">Rename</button>
+                </box>
+                <check-box id="conflict-apply-all" on-toggle="on_conflict_apply_all_toggle">Apply to all remaining conflicts</check-box>
+                <box class="modal-footer">
+                    <button id="btn-conflict-cancel" class="compact-btn" on-click="on_conflict_cancel_btn">Cancel</button>
+                    <button id="btn-conflict-skip" class="compact-btn" on-click="on_conflict_skip_btn">Skip</button>
+                    <button id="btn-conflict-replace" class="compact-btn destructive" on-click="on_conflict_replace_btn">Replace</button>
+                </box>
+            </box>
         </box>
     </overlay>
 </window>
