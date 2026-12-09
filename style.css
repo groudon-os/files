@@ -1,4 +1,216 @@
-/* Files.app local style overlay */
+/* Files.app local style overlay — elementary OS 8 Pantheon Files
+ * Strictly conforms to docs/spec/15-milotic-uiml-and-css.md (finite v1 scope).
+ */
+
+/* ---- HeaderBar Controls & Interactive Breadcrumb PathBar ---- */
+
+.tool-btn {
+    min-width: 28pt;
+    min-height: 26pt;
+    padding: 4pt 7pt;
+}
+
+.mode-active {
+    background: @accent-bg;
+    color: @accent-text;
+    border: 1pt @accent-border;
+}
+
+.mode-active:hover {
+    background: @accent-bg;
+    border: 1pt @accent;
+}
+
+.path-container {
+    display: flex;
+    direction: row;
+    align: center;
+    min-width: 220pt;
+    max-width: 420pt;
+    grow: 1;
+}
+
+.path-bar {
+    display: flex;
+    direction: row;
+    align: center;
+    gap: 2pt;
+    padding: 2pt 4pt;
+    min-width: 220pt;
+    min-height: 26pt;
+    grow: 1;
+    background: @view-bg;
+    border: 1pt @border-subtle;
+    border-radius: 4pt;
+    inner-highlight: 1pt @inner-highlight;
+    overflow: clip;
+}
+
+.crumb-list {
+    display: flex;
+    direction: row;
+    align: center;
+    gap: 1pt;
+    grow: 1;
+    overflow: clip;
+}
+
+.crumb-btn {
+    min-height: 20pt;
+    padding: 2pt 6pt;
+    font-size: 12pt;
+    font-weight: medium;
+    color: @text-secondary;
+    border-radius: 3pt;
+}
+
+.crumb-btn:hover {
+    color: @text-primary;
+}
+
+.crumb-current {
+    font-weight: semibold;
+    color: @text-primary;
+    background: @hover-tint;
+}
+
+.crumb-sep {
+    font-size: 11pt;
+    color: @text-secondary;
+    padding: 0pt 2pt;
+}
+
+.path-edit-btn {
+    min-width: 22pt;
+    min-height: 20pt;
+    padding: 2pt 4pt;
+    border-radius: 3pt;
+}
+
+.path-input {
+    min-width: 220pt;
+    min-height: 26pt;
+    padding: 2pt 8pt;
+    font-size: 12pt;
+    grow: 1;
+}
+
+.header-search {
+    width: 148pt;
+    min-width: 110pt;
+    min-height: 26pt;
+    padding: 2pt 10pt;
+    font-size: 12pt;
+}
+
+/* ---- Body, TabBar & Inline Action Prompt Bar ---- */
+
+.app-body {
+    display: flex;
+    direction: column;
+    grow: 1;
+}
+
+.tab-bar {
+    display: flex;
+    direction: row;
+    align: center;
+    gap: 4pt;
+    padding: 3pt 6pt;
+    min-height: 30pt;
+    background: @header-bg;
+    border-bottom: 1pt @border-subtle;
+}
+
+.tab-list {
+    display: flex;
+    direction: row;
+    align: center;
+    gap: 4pt;
+    grow: 1;
+    overflow: clip;
+}
+
+.tab-item {
+    display: flex;
+    direction: row;
+    align: center;
+    gap: 6pt;
+    padding: 2pt 6pt 2pt 10pt;
+    min-height: 24pt;
+    min-width: 96pt;
+    max-width: 190pt;
+    border-radius: 4pt;
+    background: transparent;
+    border: 1pt transparent;
+    cursor: pointer;
+}
+
+.tab-item:hover {
+    background: @hover-tint;
+}
+
+.tab-active {
+    background: @view-bg;
+    border: 1pt @border-subtle;
+    inner-highlight: 1pt @inner-highlight;
+}
+
+.tab-title {
+    grow: 1;
+    font-size: 12pt;
+    font-weight: medium;
+    text-overflow: ellipsis;
+}
+
+.tab-title-active {
+    font-weight: semibold;
+    color: @text-primary;
+}
+
+.tab-close-btn {
+    min-width: 18pt;
+    min-height: 18pt;
+    padding: 1pt 2pt;
+    border-radius: 9pt;
+}
+
+.tab-add-btn {
+    min-width: 24pt;
+    min-height: 24pt;
+    padding: 2pt 4pt;
+}
+
+.prompt-bar {
+    display: flex;
+    direction: row;
+    align: center;
+    gap: 8pt;
+    padding: 6pt 12pt;
+    background: @header-bg;
+    border-bottom: 1pt @border-subtle;
+}
+
+.prompt-label {
+    font-size: 12pt;
+    font-weight: semibold;
+    color: @text-primary;
+}
+
+.prompt-input {
+    grow: 1;
+    min-height: 26pt;
+    padding: 2pt 8pt;
+    font-size: 12pt;
+}
+
+.compact-btn {
+    min-height: 24pt;
+    padding: 3pt 10pt;
+    font-size: 12pt;
+}
+
+/* ---- Sidebar & Storage Usage Meter ---- */
 
 .sidebar-heading {
     font-size: 11pt;
@@ -7,19 +219,14 @@
     padding: 8pt 10pt 4pt 10pt;
 }
 
-.path-bar {
+.disk-usage-card {
     display: flex;
-    direction: row;
-    align: center;
-    gap: 6pt;
-    padding: 4pt 12pt;
-    min-width: 240pt;
-    min-height: 26pt;
-    background: @view-bg;
-    border: 1pt @border-subtle;
-    border-radius: 4pt;
-    inner-highlight: 1pt @inner-highlight;
+    direction: column;
+    padding: 4pt 12pt 10pt 12pt;
+    gap: 5pt;
 }
+
+/* ---- Main File Views ---- */
 
 .files-pane {
     display: flex;
@@ -27,31 +234,209 @@
     grow: 1;
 }
 
+.view-pane {
+    display: flex;
+    direction: column;
+    grow: 1;
+}
+
+/* Icon Grid View */
+
+.icon-grid {
+    display: grid;
+    grid-columns: repeat(4, 1fr);
+    gap: 8pt;
+    padding: 12pt;
+}
+
+.grid-item {
+    display: flex;
+    direction: column;
+    align: center;
+    justify: start;
+    gap: 6pt;
+    padding: 10pt 6pt;
+    border-radius: 6pt;
+    border: 1pt transparent;
+    cursor: pointer;
+}
+
+.grid-item:hover {
+    background: @hover-tint;
+}
+
+.grid-item-selected {
+    background: @accent-bg;
+    border: 1pt @accent-border;
+}
+
+.grid-item-selected:hover {
+    background: @accent-bg;
+    border: 1pt @accent;
+}
+
+.grid-label {
+    font-size: 12pt;
+    font-weight: regular;
+    color: @text-primary;
+    text-align: center;
+    text-overflow: ellipsis;
+    width: 100%;
+}
+
+.grid-label-selected {
+    color: @accent-text;
+    font-weight: semibold;
+}
+
+/* List View */
+
 .col-header {
     display: flex;
     direction: row;
     align: center;
-    padding: 6pt 14pt;
+    gap: 8pt;
+    padding: 2pt 12pt;
+    min-height: 26pt;
     background: @window-bg;
     border-bottom: 1pt @border-subtle;
 }
 
-.col-name {
-    grow: 1;
+.col-btn {
+    min-height: 22pt;
+    padding: 2pt 6pt;
     font-size: 11pt;
     font-weight: semibold;
     color: @text-secondary;
+    justify: start;
 }
 
-.col-meta {
-    font-size: 11pt;
-    font-weight: semibold;
-    color: @text-secondary;
-}
-
-.row-name {
+.col-name-btn {
     grow: 1;
 }
+
+.col-size-btn {
+    width: 78pt;
+    justify: end;
+}
+
+.col-type-btn {
+    width: 116pt;
+}
+
+.file-list {
+    padding: 4pt 6pt;
+    gap: 1pt;
+}
+
+.list-row-name {
+    grow: 1;
+    text-overflow: ellipsis;
+}
+
+.list-row-size {
+    width: 74pt;
+    text-align: end;
+}
+
+.list-row-type {
+    width: 112pt;
+    text-overflow: ellipsis;
+}
+
+/* Miller Columns View */
+
+.miller-col-left {
+    background: @view-bg;
+}
+
+.miller-right-pane {
+    display: flex;
+    direction: column;
+    grow: 1;
+    background: @view-bg;
+}
+
+.miller-col-header {
+    display: flex;
+    direction: row;
+    align: center;
+    padding: 5pt 12pt;
+    min-height: 26pt;
+    background: @window-bg;
+    border-bottom: 1pt @border-subtle;
+}
+
+.miller-col-title {
+    font-weight: semibold;
+    text-overflow: ellipsis;
+    grow: 1;
+}
+
+.miller-list {
+    padding: 4pt;
+    gap: 1pt;
+}
+
+.miller-row-name {
+    grow: 1;
+    text-overflow: ellipsis;
+}
+
+/* File Preview & Metadata Inspector */
+
+.inspector-box {
+    display: flex;
+    direction: column;
+    align: center;
+    padding: 20pt 18pt;
+    gap: 8pt;
+}
+
+.insp-title {
+    text-align: center;
+    text-overflow: ellipsis;
+    width: 100%;
+}
+
+.insp-kind {
+    text-align: center;
+}
+
+.insp-sep {
+    width: 100%;
+}
+
+.insp-meta-row {
+    display: flex;
+    direction: row;
+    align: center;
+    justify: between;
+    gap: 8pt;
+    width: 100%;
+}
+
+.insp-key {
+    font-weight: semibold;
+    width: 62pt;
+}
+
+.insp-val {
+    grow: 1;
+    text-align: end;
+    text-overflow: ellipsis;
+}
+
+.insp-actions {
+    display: flex;
+    direction: row;
+    align: center;
+    justify: center;
+    gap: 8pt;
+    margin: 10pt 0pt 0pt 0pt;
+}
+
+/* Empty State & Status Bar */
 
 .empty-box {
     align: center;
@@ -64,7 +449,19 @@
     display: flex;
     direction: row;
     align: center;
-    padding: 6pt 14pt;
+    justify: between;
+    gap: 12pt;
+    padding: 5pt 12pt;
+    min-height: 24pt;
     background: @window-bg;
     border-top: 1pt @border-subtle;
+}
+
+.status-left {
+    grow: 1;
+    text-overflow: ellipsis;
+}
+
+.status-right {
+    text-align: end;
 }

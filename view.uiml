@@ -1,181 +1,165 @@
-<window title="Files" width="840" height="540" min-width="600" min-height="380">
+<window id="files-window" title="Files" width="960" height="600" min-width="680" min-height="420">
     <header-bar>
         <box slot="start" class="linked">
-            <button id="btn-back" icon="go-previous-symbolic" on-click="on_nav_back"/>
-            <button id="btn-forward" icon="go-next-symbolic" on-click="on_nav_forward"/>
-            <button id="btn-up" icon="go-up-symbolic" on-click="on_nav_up"/>
+            <button id="btn-back" class="tool-btn" icon="go-previous-symbolic" tooltip="Go Back" disabled="true" on-click="on_nav_back"/>
+            <button id="btn-forward" class="tool-btn" icon="go-next-symbolic" tooltip="Go Forward" disabled="true" on-click="on_nav_forward"/>
+            <button id="btn-up" class="tool-btn" icon="go-up-symbolic" tooltip="Parent Folder (Backspace)" disabled="true" on-click="on_nav_up"/>
         </box>
-        <box slot="center" class="path-bar">
-            <icon name="folder-symbolic" size="14"/>
-            <label id="path-display">/</label>
+        <box slot="start" class="linked view-switcher">
+            <button id="btn-view-grid" class="tool-btn mode-active" icon="view-grid-symbolic" tooltip="Icon Grid View" on-click="on_view_grid"/>
+            <button id="btn-view-list" class="tool-btn" icon="view-list-symbolic" tooltip="List View" on-click="on_view_list"/>
+            <button id="btn-view-miller" class="tool-btn" icon="view-dual-symbolic" tooltip="Miller Columns View" on-click="on_view_miller"/>
         </box>
-        <button id="btn-refresh" slot="end" class="flat" icon="view-refresh-symbolic" on-click="on_refresh"/>
+
+        <box slot="center" id="path-container" class="path-container">
+            <box id="breadcrumb-bar" class="path-bar">
+                <box id="crumb-list" class="crumb-list"/>
+                <button id="btn-path-edit" class="flat path-edit-btn" icon="document-edit-symbolic" tooltip="Edit Location (Ctrl+L)" on-click="on_toggle_path_edit"/>
+            </box>
+            <text-field id="path-input" class="path-input hidden" value="/" placeholder="Enter folder path..." on-input="on_path_input" on-submit="on_path_submit"/>
+        </box>
+
+        <search-field id="search-input" slot="end" class="header-search" value="" placeholder="Filter..." on-input="on_search_input" on-submit="on_search_submit"/>
+        <button id="btn-menu" slot="end" class="tool-btn flat" icon="open-menu-symbolic" tooltip="Folder Menu" on-click="on_open_app_menu"/>
     </header-bar>
 
     <overlay>
-        <split-pane position="190">
-            <box class="sidebar">
-                <label class="sidebar-heading">PLACES</label>
-                <list-box id="places-list">
-                    <box id="place-home" on-click="on_place_home">
-                        <icon name="user-home-symbolic" size="16"/>
-                        <label>Home</label>
-                    </box>
-                    <box id="place-apps" on-click="on_place_apps">
-                        <icon name="application-x-executable-symbolic" size="16"/>
-                        <label>Apps</label>
-                    </box>
-                    <box id="place-settings" on-click="on_place_settings">
-                        <icon name="preferences-system-symbolic" size="16"/>
-                        <label>Settings</label>
-                    </box>
-                    <box id="place-root" checked="true" on-click="on_place_root">
-                        <icon name="drive-harddisk-symbolic" size="16"/>
-                        <label>Root</label>
-                    </box>
-                </list-box>
+        <box class="app-body">
+            <box id="tab-bar" class="tab-bar hidden">
+                <box id="tab-list" class="tab-list"/>
+                <button id="btn-new-tab" class="flat tab-add-btn" icon="tab-new-symbolic" tooltip="New Tab (Ctrl+T)" on-click="on_new_tab"/>
             </box>
 
-            <box class="files-pane">
-                <box class="col-header">
-                    <label class="col-name">Name</label>
-                    <label class="col-meta">Details</label>
-                </box>
+            <box id="prompt-bar" class="prompt-bar hidden">
+                <icon id="prompt-icon" name="folder-new-symbolic" size="16"/>
+                <label id="prompt-label" class="prompt-label">New Folder:</label>
+                <text-field id="prompt-input" class="prompt-input" value="" placeholder="Enter name..." on-input="on_prompt_input" on-submit="on_prompt_submit"/>
+                <button id="btn-prompt-cancel" class="compact-btn" on-click="on_prompt_cancel">Cancel</button>
+                <button id="btn-prompt-ok" class="compact-btn suggested" on-click="on_prompt_confirm">Create</button>
+            </box>
 
-                <scroll-view class="view">
-                    <box id="empty-state" class="empty-box hidden">
-                        <icon name="folder-symbolic" size="32"/>
-                        <label id="empty-label" class="dim-label">This folder is empty</label>
-                    </box>
-
-                    <list-box id="file-list">
-                        <box id="row-0" class="hidden" on-click="on_row_0">
-                            <icon id="row-0-dir" name="folder" size="20"/>
-                            <icon id="row-0-file" name="text-x-generic" size="20" class="hidden"/>
-                            <label id="row-0-name" class="row-name"> </label>
-                            <label id="row-0-meta" class="caption"> </label>
+            <split-pane id="main-split" position="196">
+                <box class="sidebar">
+                    <label class="sidebar-heading">BOOKMARKS</label>
+                    <list-box id="places-list">
+                        <box id="place-home" on-click="on_place_home">
+                            <icon name="user-home-symbolic" size="16"/>
+                            <label>Home</label>
                         </box>
-                        <box id="row-1" class="hidden" on-click="on_row_1">
-                            <icon id="row-1-dir" name="folder" size="20"/>
-                            <icon id="row-1-file" name="text-x-generic" size="20" class="hidden"/>
-                            <label id="row-1-name" class="row-name"> </label>
-                            <label id="row-1-meta" class="caption"> </label>
+                        <box id="place-apps" on-click="on_place_apps">
+                            <icon name="application-x-executable-symbolic" size="16"/>
+                            <label>Applications</label>
                         </box>
-                        <box id="row-2" class="hidden" on-click="on_row_2">
-                            <icon id="row-2-dir" name="folder" size="20"/>
-                            <icon id="row-2-file" name="text-x-generic" size="20" class="hidden"/>
-                            <label id="row-2-name" class="row-name"> </label>
-                            <label id="row-2-meta" class="caption"> </label>
+                        <box id="place-settings" on-click="on_place_settings">
+                            <icon name="preferences-system-symbolic" size="16"/>
+                            <label>Settings</label>
                         </box>
-                        <box id="row-3" class="hidden" on-click="on_row_3">
-                            <icon id="row-3-dir" name="folder" size="20"/>
-                            <icon id="row-3-file" name="text-x-generic" size="20" class="hidden"/>
-                            <label id="row-3-name" class="row-name"> </label>
-                            <label id="row-3-meta" class="caption"> </label>
-                        </box>
-                        <box id="row-4" class="hidden" on-click="on_row_4">
-                            <icon id="row-4-dir" name="folder" size="20"/>
-                            <icon id="row-4-file" name="text-x-generic" size="20" class="hidden"/>
-                            <label id="row-4-name" class="row-name"> </label>
-                            <label id="row-4-meta" class="caption"> </label>
-                        </box>
-                        <box id="row-5" class="hidden" on-click="on_row_5">
-                            <icon id="row-5-dir" name="folder" size="20"/>
-                            <icon id="row-5-file" name="text-x-generic" size="20" class="hidden"/>
-                            <label id="row-5-name" class="row-name"> </label>
-                            <label id="row-5-meta" class="caption"> </label>
-                        </box>
-                        <box id="row-6" class="hidden" on-click="on_row_6">
-                            <icon id="row-6-dir" name="folder" size="20"/>
-                            <icon id="row-6-file" name="text-x-generic" size="20" class="hidden"/>
-                            <label id="row-6-name" class="row-name"> </label>
-                            <label id="row-6-meta" class="caption"> </label>
-                        </box>
-                        <box id="row-7" class="hidden" on-click="on_row_7">
-                            <icon id="row-7-dir" name="folder" size="20"/>
-                            <icon id="row-7-file" name="text-x-generic" size="20" class="hidden"/>
-                            <label id="row-7-name" class="row-name"> </label>
-                            <label id="row-7-meta" class="caption"> </label>
-                        </box>
-                        <box id="row-8" class="hidden" on-click="on_row_8">
-                            <icon id="row-8-dir" name="folder" size="20"/>
-                            <icon id="row-8-file" name="text-x-generic" size="20" class="hidden"/>
-                            <label id="row-8-name" class="row-name"> </label>
-                            <label id="row-8-meta" class="caption"> </label>
-                        </box>
-                        <box id="row-9" class="hidden" on-click="on_row_9">
-                            <icon id="row-9-dir" name="folder" size="20"/>
-                            <icon id="row-9-file" name="text-x-generic" size="20" class="hidden"/>
-                            <label id="row-9-name" class="row-name"> </label>
-                            <label id="row-9-meta" class="caption"> </label>
-                        </box>
-                        <box id="row-10" class="hidden" on-click="on_row_10">
-                            <icon id="row-10-dir" name="folder" size="20"/>
-                            <icon id="row-10-file" name="text-x-generic" size="20" class="hidden"/>
-                            <label id="row-10-name" class="row-name"> </label>
-                            <label id="row-10-meta" class="caption"> </label>
-                        </box>
-                        <box id="row-11" class="hidden" on-click="on_row_11">
-                            <icon id="row-11-dir" name="folder" size="20"/>
-                            <icon id="row-11-file" name="text-x-generic" size="20" class="hidden"/>
-                            <label id="row-11-name" class="row-name"> </label>
-                            <label id="row-11-meta" class="caption"> </label>
-                        </box>
-                        <box id="row-12" class="hidden" on-click="on_row_12">
-                            <icon id="row-12-dir" name="folder" size="20"/>
-                            <icon id="row-12-file" name="text-x-generic" size="20" class="hidden"/>
-                            <label id="row-12-name" class="row-name"> </label>
-                            <label id="row-12-meta" class="caption"> </label>
-                        </box>
-                        <box id="row-13" class="hidden" on-click="on_row_13">
-                            <icon id="row-13-dir" name="folder" size="20"/>
-                            <icon id="row-13-file" name="text-x-generic" size="20" class="hidden"/>
-                            <label id="row-13-name" class="row-name"> </label>
-                            <label id="row-13-meta" class="caption"> </label>
-                        </box>
-                        <box id="row-14" class="hidden" on-click="on_row_14">
-                            <icon id="row-14-dir" name="folder" size="20"/>
-                            <icon id="row-14-file" name="text-x-generic" size="20" class="hidden"/>
-                            <label id="row-14-name" class="row-name"> </label>
-                            <label id="row-14-meta" class="caption"> </label>
-                        </box>
-                        <box id="row-15" class="hidden" on-click="on_row_15">
-                            <icon id="row-15-dir" name="folder" size="20"/>
-                            <icon id="row-15-file" name="text-x-generic" size="20" class="hidden"/>
-                            <label id="row-15-name" class="row-name"> </label>
-                            <label id="row-15-meta" class="caption"> </label>
-                        </box>
-                        <box id="row-16" class="hidden" on-click="on_row_16">
-                            <icon id="row-16-dir" name="folder" size="20"/>
-                            <icon id="row-16-file" name="text-x-generic" size="20" class="hidden"/>
-                            <label id="row-16-name" class="row-name"> </label>
-                            <label id="row-16-meta" class="caption"> </label>
-                        </box>
-                        <box id="row-17" class="hidden" on-click="on_row_17">
-                            <icon id="row-17-dir" name="folder" size="20"/>
-                            <icon id="row-17-file" name="text-x-generic" size="20" class="hidden"/>
-                            <label id="row-17-name" class="row-name"> </label>
-                            <label id="row-17-meta" class="caption"> </label>
-                        </box>
-                        <box id="row-18" class="hidden" on-click="on_row_18">
-                            <icon id="row-18-dir" name="folder" size="20"/>
-                            <icon id="row-18-file" name="text-x-generic" size="20" class="hidden"/>
-                            <label id="row-18-name" class="row-name"> </label>
-                            <label id="row-18-meta" class="caption"> </label>
-                        </box>
-                        <box id="row-19" class="hidden" on-click="on_row_19">
-                            <icon id="row-19-dir" name="folder" size="20"/>
-                            <icon id="row-19-file" name="text-x-generic" size="20" class="hidden"/>
-                            <label id="row-19-name" class="row-name"> </label>
-                            <label id="row-19-meta" class="caption"> </label>
+                        <box id="place-trash" on-click="on_place_trash">
+                            <icon name="user-trash-symbolic" size="16"/>
+                            <label>Trash</label>
                         </box>
                     </list-box>
-                </scroll-view>
 
-                <box class="status-bar">
-                    <label id="status-bar-text" class="caption">Ready</label>
+                    <box class="separator"/>
+
+                    <label class="sidebar-heading">DEVICES</label>
+                    <list-box id="devices-list">
+                        <box id="place-root" checked="true" on-click="on_place_root">
+                            <icon name="drive-harddisk-symbolic" size="16"/>
+                            <label>Groudon HD</label>
+                        </box>
+                    </list-box>
+
+                    <box class="disk-usage-card">
+                        <progress-bar id="disk-usage-bar" fraction="0.10"/>
+                        <label id="disk-usage-label" class="caption">Storage ready</label>
+                    </box>
                 </box>
-            </box>
-        </split-pane>
+
+                <box id="files-pane" class="files-pane" on-context-menu="on_bg_context_menu">
+                    <stack id="view-stack" active="view-grid-pane">
+                        <box id="view-grid-pane" class="view-pane">
+                            <scroll-view id="grid-scroll" class="view" on-context-menu="on_bg_context_menu">
+                                <box id="grid-empty" class="empty-box hidden">
+                                    <icon name="folder-symbolic" size="48"/>
+                                    <label id="grid-empty-title" class="title-3 dim-label">This Folder is Empty</label>
+                                    <label id="grid-empty-sub" class="caption">Right-click or press Ctrl+Shift+N to create a folder.</label>
+                                </box>
+                                <grid id="icon-grid" class="icon-grid" columns="4" gap="10"/>
+                            </scroll-view>
+                        </box>
+
+                        <box id="view-list-pane" class="view-pane">
+                            <box class="col-header">
+                                <button id="col-sort-name" class="flat col-btn col-name-btn" on-click="on_sort_name">Name</button>
+                                <button id="col-sort-size" class="flat col-btn col-size-btn" on-click="on_sort_size">Size</button>
+                                <button id="col-sort-type" class="flat col-btn col-type-btn" on-click="on_sort_type">Type</button>
+                            </box>
+                            <scroll-view id="list-scroll" class="view" on-context-menu="on_bg_context_menu">
+                                <box id="list-empty" class="empty-box hidden">
+                                    <icon name="folder-symbolic" size="48"/>
+                                    <label id="list-empty-title" class="title-3 dim-label">This Folder is Empty</label>
+                                    <label id="list-empty-sub" class="caption">Right-click or press Ctrl+Shift+N to create a folder.</label>
+                                </box>
+                                <list-box id="file-list" class="file-list"/>
+                            </scroll-view>
+                        </box>
+
+                        <box id="view-miller-pane" class="view-pane">
+                            <split-pane id="miller-split" position="260">
+                                <scroll-view id="miller-left-scroll" class="view miller-col-left" on-context-menu="on_bg_context_menu">
+                                    <box id="miller-empty" class="empty-box hidden">
+                                        <icon name="folder-symbolic" size="36"/>
+                                        <label id="miller-empty-title" class="dim-label">Empty Folder</label>
+                                    </box>
+                                    <list-box id="miller-left-list" class="miller-list"/>
+                                </scroll-view>
+
+                                <box id="miller-right-pane" class="miller-right-pane">
+                                    <box id="miller-right-header" class="miller-col-header">
+                                        <label id="miller-right-title" class="caption miller-col-title">Inspector</label>
+                                    </box>
+                                    <scroll-view id="miller-right-scroll" class="view" on-context-menu="on_bg_context_menu">
+                                        <box id="miller-inspector" class="inspector-box hidden">
+                                            <icon id="insp-icon" name="text-x-generic" size="64"/>
+                                            <label id="insp-name" class="title-3 insp-title"/>
+                                            <label id="insp-kind" class="caption insp-kind"/>
+                                            <box class="separator insp-sep"/>
+                                            <box class="insp-meta-row">
+                                                <label class="caption insp-key">Size</label>
+                                                <label id="insp-size" class="caption insp-val"/>
+                                            </box>
+                                            <box class="insp-meta-row">
+                                                <label class="caption insp-key">Location</label>
+                                                <label id="insp-path" class="caption monospace insp-val"/>
+                                            </box>
+                                            <box class="insp-meta-row">
+                                                <label class="caption insp-key">Type</label>
+                                                <label id="insp-type-detail" class="caption insp-val"/>
+                                            </box>
+                                            <box class="insp-actions">
+                                                <button id="btn-insp-open" class="suggested compact-btn" icon="document-open-symbolic" on-click="on_insp_open">Open</button>
+                                                <button id="btn-insp-code" class="compact-btn" icon="document-edit-symbolic" on-click="on_insp_open_code">Code</button>
+                                                <button id="btn-insp-delete" class="destructive compact-btn" icon="edit-delete-symbolic" on-click="on_insp_delete">Delete</button>
+                                            </box>
+                                        </box>
+                                        <list-box id="miller-right-list" class="miller-list hidden"/>
+                                        <box id="miller-right-empty" class="empty-box">
+                                            <icon name="folder-symbolic" size="36"/>
+                                            <label id="miller-right-empty-lbl" class="dim-label">Select an item to preview</label>
+                                        </box>
+                                    </scroll-view>
+                                </box>
+                            </split-pane>
+                        </box>
+                    </stack>
+
+                    <box class="status-bar">
+                        <label id="status-bar-text" class="caption status-left">Ready</label>
+                        <label id="status-bar-right" class="caption status-right"/>
+                    </box>
+                </box>
+            </split-pane>
+        </box>
     </overlay>
 </window>
