@@ -72,7 +72,7 @@ local S = {
     -- Tabs, closed-tabs stack, bookmarks, tags & trash origin map
     tabs = {
         {
-            path = "/", history = { "/" }, hist_idx = 1,
+            path = "/Home", history = { "/Home" }, hist_idx = 1,
             view_mode = "grid", selected = {}, anchor_idx = 0, cursor_idx = 0,
             search = "", show_hidden_override = false, not_found = false,
         },
@@ -101,7 +101,7 @@ local S = {
 
     -- LocationBar, search popover & overlay state
     loc_mode = "crumbs",        -- "crumbs" | "edit" | "search"
-    path_text = "/",
+    path_text = "/Home",
     path_comp = "",
     search_res = {},
     search_cur = 0,
@@ -112,6 +112,7 @@ local S = {
     prompt_text = "",
     prompt_path = "",
     prompt_name = "",
+    prompt_is_app = false,
     prompt_bm_idx = 0,
 
     -- Clipboard & Undo/Redo stacks
@@ -132,9 +133,10 @@ local S = {
 
     -- Properties modal
     props_items = {},
-    props_dir = "/",
+    props_dir = "/Home",
     props_name = "",
     props_orig = "",
+    props_is_app = false,
 
     -- Bulk rename modal
     bulk_items = {},
@@ -271,11 +273,11 @@ function F.norm_path(raw, base_dir)
     local p = F.trim(raw or "")
     if p == "" then return "/" end
     if p == "~" or p == "/~" then
-        p = "/home"
+        p = "/Home"
     elseif F.starts_with(p, "~/") then
-        p = "/home/" .. string.sub(p, 3, string.len(p))
+        p = "/Home/" .. string.sub(p, 3, string.len(p))
     elseif F.starts_with(p, "/~/") then
-        p = "/home/" .. string.sub(p, 4, string.len(p))
+        p = "/Home/" .. string.sub(p, 4, string.len(p))
     elseif string.sub(p, 1, 1) ~= "/" then
         if base_dir ~= nil and base_dir ~= "" and base_dir ~= "/" then
             p = base_dir .. "/" .. p
@@ -317,10 +319,29 @@ end
 
 function F.display_name(path)
     if path == "/" or path == "" then return "Groudon HD" end
-    if path == "/home" then return "Home" end
-    if path == "/.trash" then return "Trash" end
+    if path == "/Home" then return "Home" end
+    if path == "/Trash" then return "Trash" end
     local segs = F.split_segs(path)
     return (#segs == 0) and "Groudon HD" or segs[#segs]
+end
+
+function F.is_app_bundle(ent)
+    if ent == nil then return false end
+    local lo = string.lower(ent.name or "")
+    return ent.is_app == true or F.ends_with(lo, ".app")
+end
+
+function F.is_plain_dir(ent)
+    return ent ~= nil and ent.is_dir == true and (not F.is_app_bundle(ent))
+end
+
+function F.entry_display_name(dir_path, ent)
+    if ent == nil then return "" end
+    local name = ent.name or ""
+    if F.norm_path(dir_path or "") == "/Applications" and F.is_app_bundle(ent) and F.ends_with(string.lower(name), ".app") and string.len(name) > 4 then
+        return string.sub(name, 1, string.len(name) - 4)
+    end
+    return name
 end
 
 function F.is_descendant_or_same(anc, tgt)
@@ -368,17 +389,22 @@ function F.is_image(name)
 end
 
 function F.is_previewable(ent)
-    if ent == nil or ent.is_dir then return false end
+    if ent == nil then return false end
+    if F.is_app_bundle(ent) then return true end
+    if ent.is_dir then return false end
     local lo = string.lower(ent.name or "")
-    return ent.is_app or F.ends_with(lo, ".app") or F.ends_with(lo, ".gvec") or F.ends_with(lo, ".gvecb") or F.ends_with(lo, ".png")
+    return F.ends_with(lo, ".gvec") or F.ends_with(lo, ".gvecb") or F.ends_with(lo, ".png")
 end
 
 function F.crumb_icon(path, seg)
     if path == "/" then return "drive-harddisk-symbolic" end
-    if path == "/home" then return "go-home-symbolic" end
-    if path == "/.trash" then return "user-trash-symbolic" end
-    if path == "/apps" then return "application-x-executable-symbolic" end
-    if path == "/settings" then return "preferences-system-symbolic" end
+    if path == "/Home" then return "go-home-symbolic" end
+    if path == "/Applications" then return "application-x-executable-symbolic" end
+    if path == "/Settings" then return "preferences-system-symbolic" end
+    if path == "/System" then return "applications-system-symbolic" end
+    if path == "/Temp" then return "folder-symbolic" end
+    if path == "/Trash" then return "user-trash-symbolic" end
+    if path == "/Volumes" then return "drive-harddisk-symbolic" end
     local lo = string.lower(seg or "")
     if lo == "documents" then return "folder-documents-symbolic" end
     if lo == "downloads" then return "folder-download-symbolic" end
@@ -390,18 +416,23 @@ end
 
 function F.entry_icon(ent)
     local lo = string.lower(ent.name or "")
+    if F.is_app_bundle(ent) then
+        return C.APP_ICONS[lo] or "application-default-icon"
+    end
     if ent.is_dir then
+        if lo == "home" then return "user-home" end
+        if lo == "applications" then return "application-x-executable" end
+        if lo == "settings" then return "preferences-system" end
+        if lo == "system" then return "applications-system" end
+        if lo == "temp" then return "folder" end
+        if lo == "trash" then return "user-trash" end
+        if lo == "volumes" then return "drive-harddisk" end
         if lo == "documents" then return "folder-documents" end
         if lo == "downloads" then return "folder-download" end
         if lo == "music" then return "folder-music" end
         if lo == "pictures" then return "folder-pictures" end
         if lo == "videos" then return "folder-videos" end
-        if lo == "home" then return "user-home" end
-        if lo == ".trash" then return "user-trash" end
         return "folder"
-    end
-    if ent.is_app or F.ends_with(lo, ".app") then
-        return C.APP_ICONS[lo] or "application-default-icon"
     end
     if F.ends_with(lo, ".gex") then return "application-x-executable" end
     if F.ends_with(lo, ".lua") or F.ends_with(lo, ".hydro") or F.ends_with(lo, ".asm") then return "text-x-script" end
@@ -414,8 +445,8 @@ end
 
 function F.entry_kind(ent)
     local lo = string.lower(ent.name or "")
+    if F.is_app_bundle(ent) then return "Application" end
     if ent.is_dir then return "Folder" end
-    if ent.is_app or F.ends_with(lo, ".app") then return "Application" end
     if F.ends_with(lo, ".gex") then return "Executable" end
     if F.ends_with(lo, ".lua") then return "Lua Script" end
     if F.ends_with(lo, ".hydro") then return "Hydro Source" end
@@ -435,9 +466,9 @@ function F.storage_tag(ent)
     if ent.generation ~= nil and ent.generation > 0 then
         return "Gen #" .. tostring(ent.generation)
     end
+    if F.is_app_bundle(ent) then return "Application Bundle" end
     if ent.is_dir then return "GFS Dir" end
     local lo = string.lower(ent.name or "")
-    if ent.is_app or F.ends_with(lo, ".app") then return "GRD1 Bundle" end
     if F.ends_with(lo, ".gex") then return "GEX1 Image" end
     return "GFS CoW"
 end
@@ -644,16 +675,17 @@ function F.cmp_names(a_raw, b_raw)
 end
 
 function F.entry_before(a, b, base_dir, allow_h)
-    if S.sort_dirs_first and (a.is_dir ~= b.is_dir) then
-        return a.is_dir == true
+    local adir, bdir = F.is_plain_dir(a), F.is_plain_dir(b)
+    if S.sort_dirs_first and (adir ~= bdir) then
+        return adir == true
     end
     local cmp = 0
     if S.sort_by == "size" then
-        if a.is_dir and b.is_dir then
+        if adir and bdir then
             local ca, cb = F.child_count(F.join(base_dir, a.name), allow_h), F.child_count(F.join(base_dir, b.name), allow_h)
             cmp = (ca < cb) and -1 or ((ca > cb) and 1 or 0)
-        elseif a.is_dir ~= b.is_dir then
-            cmp = a.is_dir and -1 or 1
+        elseif adir ~= bdir then
+            cmp = adir and -1 or 1
         else
             local sa, sb = a.size or 0, b.size or 0
             cmp = (sa < sb) and -1 or ((sa > sb) and 1 or 0)
@@ -665,7 +697,7 @@ function F.entry_before(a, b, base_dir, allow_h)
         local ka, kb = string.lower(F.storage_tag(a)), string.lower(F.storage_tag(b))
         cmp = (ka < kb) and -1 or ((ka > kb) and 1 or 0)
     end
-    if cmp == 0 then cmp = F.cmp_names(a.name, b.name) end
+    if cmp == 0 then cmp = F.cmp_names(F.entry_display_name(base_dir, a), F.entry_display_name(base_dir, b)) end
     if S.sort_asc then return cmp < 0 end
     return cmp > 0
 end
@@ -674,7 +706,7 @@ function F.filter_and_sort(raw, query, path, force_name, override_h)
     local out = {}
     if raw == nil then return out end
     local q = string.lower(F.trim(query or ""))
-    local allow_h = S.show_hidden or (override_h == true) or (path == "/.trash")
+    local allow_h = S.show_hidden or (override_h == true) or (path == "/Trash")
     for i = 1, #raw do
         local ent = raw[i]
         local name = ent.name or ""
@@ -739,7 +771,7 @@ end
 -- ============================================================================
 
 function F.sync_trash_icon()
-    local raw = ui_list_dir("/.trash")
+    local raw = ui_list_dir("/Trash")
     ui_set_icon("place-trash-icon", (raw ~= nil and #raw > 0) and "user-trash-full-symbolic" or "user-trash-symbolic")
 end
 
@@ -786,10 +818,10 @@ function F.rebuild_bookmarks()
 end
 
 function F.update_places(path)
-    ui_set_checked("place-home", path == "/home")
-    ui_set_checked("place-apps", path == "/apps")
-    ui_set_checked("place-settings", path == "/settings")
-    ui_set_checked("place-trash", path == "/.trash")
+    ui_set_checked("place-home", path == "/Home")
+    ui_set_checked("place-apps", path == "/Applications")
+    ui_set_checked("place-settings", path == "/Settings")
+    ui_set_checked("place-trash", path == "/Trash")
     ui_set_checked("place-root", path == "/")
     for i = 1, #S.bookmarks do
         ui_set_checked("ubm-" .. tostring(i), path == S.bookmarks[i].path)
@@ -798,7 +830,7 @@ end
 
 function F.add_bookmark(path)
     local target = F.norm_path(path)
-    if target == "/" or target == "/home" or target == "/.trash" then
+    if target == "/" or target == "/Home" or target == "/Applications" or target == "/Settings" or target == "/Trash" then
         ui_show_toast("Already pinned in sidebar")
         return
     end
@@ -857,7 +889,7 @@ function F.rebuild_crumbs()
         local ci = i + 1
         S.crumb_paths[ci] = built
         ui_add("crumb-list", { tag = "icon", icon = "pan-end-symbolic", size = 12 })
-        local txt = (built == "/.trash") and "Trash" or ((built == "/home") and "Home" or seg)
+        local txt = (built == "/Trash") and "Trash" or ((built == "/Home") and "Home" or seg)
         local spec = {
             tag = "button", id = "crumb-" .. tostring(ci),
             class = (i == #segs) and "flat crumb-btn crumb-current" or "flat crumb-btn",
@@ -879,7 +911,7 @@ function F.update_completion(raw_text)
         ui_add_class("btn-path-complete", "hidden")
         return
     end
-    local exp = F.starts_with(t, "~/") and ("/home/" .. string.sub(t, 3, string.len(t))) or t
+    local exp = F.starts_with(t, "~/") and ("/Home/" .. string.sub(t, 3, string.len(t))) or t
     local n, last_sl = string.len(exp), 0
     for i = n, 1, -1 do
         if string.sub(exp, i, i) == "/" then last_sl = i; break end
@@ -1023,7 +1055,7 @@ end
 
 function F.update_trash_bar()
     local t = F.tab()
-    if t.path ~= "/.trash" or t.not_found then
+    if t.path ~= "/Trash" or t.not_found then
         ui_add_class("trash-bar", "hidden")
         return
     end
@@ -1050,24 +1082,27 @@ function F.update_status_pill()
         ui_add_class("floating-status-pill", "hidden")
         return
     end
-    if t.view_mode == "miller" and S.show_preview and sc == 1 and (not S.visible[idxs[1]].is_dir) then
+    if t.view_mode == "miller" and S.show_preview and sc == 1 and (not F.is_plain_dir(S.visible[idxs[1]])) then
         ui_add_class("floating-status-pill", "hidden")
         return
     end
     local msg = ""
     if sc == 1 then
         local ent = S.visible[idxs[1]]
-        if ent.is_dir then
-            local allow_h = S.show_hidden or t.show_hidden_override or (t.path == "/.trash")
-            msg = ent.name .. " — Folder (" .. F.fmt_items(F.child_count(F.join(t.path, ent.name), allow_h)) .. ")"
+        local disp = F.entry_display_name(t.path, ent)
+        if F.is_app_bundle(ent) then
+            msg = disp .. " — Application"
+        elseif ent.is_dir then
+            local allow_h = S.show_hidden or t.show_hidden_override or (t.path == "/Trash")
+            msg = disp .. " — Folder (" .. F.fmt_items(F.child_count(F.join(t.path, ent.name), allow_h)) .. ")"
         else
-            msg = ent.name .. " — " .. F.entry_kind(ent) .. " (" .. F.fmt_size(ent.size or 0) .. ")"
+            msg = disp .. " — " .. F.entry_kind(ent) .. " (" .. F.fmt_size(ent.size or 0) .. ")"
         end
     else
         local dirs, files, bytes = 0, 0, 0
         for i = 1, sc do
             local ent = S.visible[idxs[i]]
-            if ent.is_dir then dirs = dirs + 1 else files = files + 1; bytes = bytes + (ent.size or 0) end
+            if F.is_plain_dir(ent) then dirs = dirs + 1 else files = files + 1; bytes = bytes + (ent.size or 0) end
         end
         if dirs > 0 and files > 0 then
             msg = tostring(dirs) .. " folders and " .. tostring(files) .. " files selected (" .. F.fmt_size(bytes) .. ")"
@@ -1208,8 +1243,8 @@ function F.render_miller_parent()
         })
         if rnid ~= nil then
             ui_add(rnid, { tag = "icon", icon = F.entry_icon(pe), size = isz, class = F.trim(sc) })
-            ui_add(rnid, { tag = "label", class = "miller-row-name" .. sc .. F.tag_cls(fp), text = pe.name })
-            if pe.is_dir then ui_add(rnid, { tag = "icon", icon = "pan-end-symbolic", size = 12, class = "miller-chevron" }) end
+            ui_add(rnid, { tag = "label", class = "miller-row-name" .. sc .. F.tag_cls(fp), text = F.entry_display_name(pdir, pe) })
+            if F.is_plain_dir(pe) then ui_add(rnid, { tag = "icon", icon = "pan-end-symbolic", size = 12, class = "miller-chevron" }) end
         end
     end
 end
@@ -1232,7 +1267,7 @@ function F.update_miller_right()
     local ent = S.visible[sel]
     local fp = F.join(t.path, ent.name)
     local isz = C.MILLER_ZOOMS[S.miller_zoom].size
-    if ent.is_dir then
+    if F.is_plain_dir(ent) then
         ui_add_class("miller-inspector", "hidden")
         local sub = F.filter_and_sort(ui_list_dir(fp), "", fp, nil, false)
         S.m_right, S.m_right_dir = sub, fp
@@ -1253,8 +1288,8 @@ function F.update_miller_right()
                 })
                 if rnid ~= nil then
                     ui_add(rnid, { tag = "icon", icon = F.entry_icon(ce), size = isz, class = F.trim(stc) })
-                    ui_add(rnid, { tag = "label", class = "miller-row-name" .. stc .. F.tag_cls(cfp), text = ce.name })
-                    if ce.is_dir then ui_add(rnid, { tag = "icon", icon = "pan-end-symbolic", size = 12, class = "miller-chevron" }) end
+                    ui_add(rnid, { tag = "label", class = "miller-row-name" .. stc .. F.tag_cls(cfp), text = F.entry_display_name(fp, ce) })
+                    if F.is_plain_dir(ce) then ui_add(rnid, { tag = "icon", icon = "pan-end-symbolic", size = 12, class = "miller-chevron" }) end
                 end
             end
         end
@@ -1279,8 +1314,14 @@ function F.update_miller_right()
             ui_remove_class("insp-icon", "hidden")
             ui_set_icon("insp-icon", F.entry_icon(ent))
         end
-        ui_set_text("insp-name", ent.name)
-        ui_set_text("insp-size", F.fmt_bytes(ent.size or 0))
+        local disp = F.entry_display_name(t.path, ent)
+        ui_set_text("insp-name", disp)
+        local sz_bytes = ent.size or 0
+        if ent.is_dir and sz_bytes == 0 then
+            local _, _, b = F.deep_stats(fp)
+            sz_bytes = b
+        end
+        ui_set_text("insp-size", F.fmt_bytes(sz_bytes))
         ui_set_text("insp-kind", F.entry_kind(ent))
         ui_set_text("insp-path", fp)
         if mres ~= nil and mres.ok and mres.width and mres.height then
@@ -1289,18 +1330,21 @@ function F.update_miller_right()
         else
             ui_add_class("insp-res-row", "hidden")
         end
-        local lo = string.lower(ent.name)
-        if ent.is_app or F.ends_with(lo, ".app") then
-            ui_set_text("insp-type-detail", "Isolated GRD1 App Bundle")
+        if F.is_app_bundle(ent) then
+            ui_set_text("insp-type-detail", "Application Bundle")
             ui_set_text("btn-insp-open", "Launch")
             ui_add_class("btn-insp-code", "hidden")
+            if ent.is_dir then ui_remove_class("btn-insp-contents", "hidden")
+            else ui_add_class("btn-insp-contents", "hidden") end
         elseif F.is_text_file(ent.name) then
             ui_set_text("insp-type-detail", F.storage_tag(ent) .. " (UTF-8)")
             ui_set_text("btn-insp-open", "Open")
+            ui_add_class("btn-insp-contents", "hidden")
             ui_remove_class("btn-insp-code", "hidden")
         else
             ui_set_text("insp-type-detail", F.storage_tag(ent))
             ui_set_text("btn-insp-open", "Open")
+            ui_add_class("btn-insp-contents", "hidden")
             ui_add_class("btn-insp-code", "hidden")
         end
     end
@@ -1316,7 +1360,7 @@ function F.config_empty(t, tid, sid, bid)
         ui_set_text(tid, "This folder only contains hidden files")
         if sid ~= nil then ui_set_text(sid, "Press Ctrl+H or click Show to reveal hidden items.") end
         if bid ~= nil then ui_set_text(bid, "Show"); ui_remove_class(bid, "hidden") end
-    elseif t.path == "/.trash" then
+    elseif t.path == "/Trash" then
         ui_set_text(tid, "Trash does not contain any files")
         if sid ~= nil then ui_set_text(sid, "Items moved to Trash will appear here.") end
         if bid ~= nil then ui_add_class(bid, "hidden") end
@@ -1341,14 +1385,14 @@ function F.render_view()
     if t.not_found then
         ui_set_active("view-stack", "view-not-found-pane")
         ui_set_text("not-found-sub", "The folder \"" .. t.path .. "\" can't be found.")
-        if t.path == "/.trash" then ui_add_class("btn-create-missing", "hidden")
+        if t.path == "/Trash" then ui_add_class("btn-create-missing", "hidden")
         else ui_remove_class("btn-create-missing", "hidden") end
         F.update_status_pill()
         return
     end
 
     local count = #S.visible
-    local allow_h = S.show_hidden or t.show_hidden_override or (t.path == "/.trash")
+    local allow_h = S.show_hidden or t.show_hidden_override or (t.path == "/Trash")
 
     if t.view_mode == "grid" then
         ui_set_active("view-stack", "view-grid-pane")
@@ -1361,13 +1405,14 @@ function F.render_view()
             for i = 1, count do
                 local ent = S.visible[i]
                 local fp = F.join(t.path, ent.name)
+                local disp = F.entry_display_name(t.path, ent)
                 local sel = (t.selected[i] == true)
                 local stc = F.state_cls(fp, ent.name)
                 local lcls = "grid-label-pill" .. stc .. (sel and " grid-label-selected" or F.tag_cls(fp))
                 local tile = ui_add("icon-grid", {
                     tag = "box", id = "gitem-" .. tostring(i),
                     class = sel and "grid-item grid-item-selected" or "grid-item",
-                    tooltip = ent.name,
+                    tooltip = disp,
                     on_click = "on_grid_click", on_double_click = "on_item_dblclick", on_context_menu = "on_item_context",
                 })
                 if tile ~= nil then
@@ -1381,7 +1426,7 @@ function F.render_view()
                         })
                     end
                     ui_add(tile, { tag = "icon", icon = F.entry_icon(ent), size = isz, class = F.trim(stc) })
-                    S.grid_lbl_nids[i] = ui_add(tile, { tag = "label", class = lcls, text = ent.name })
+                    S.grid_lbl_nids[i] = ui_add(tile, { tag = "label", class = lcls, text = disp })
                 end
             end
         end
@@ -1398,9 +1443,10 @@ function F.render_view()
             for i = 1, count do
                 local ent = S.visible[i]
                 local fp = F.join(t.path, ent.name)
+                local disp = F.entry_display_name(t.path, ent)
                 local sel = (t.selected[i] == true)
                 local stc = F.state_cls(fp, ent.name)
-                local sz = ent.is_dir and F.fmt_items(F.child_count(fp, allow_h)) or F.fmt_size(ent.size or 0)
+                local sz = F.is_plain_dir(ent) and F.fmt_items(F.child_count(fp, allow_h)) or ((ent.is_dir and (ent.size or 0) == 0) and "—" or F.fmt_size(ent.size or 0))
                 local row = ui_add("file-list", {
                     tag = "box", id = "litem-" .. tostring(i),
                     class = sel and "file-row file-row-selected" or "file-row",
@@ -1415,7 +1461,7 @@ function F.render_view()
                     ui_add(row, { tag = "icon", icon = F.entry_icon(ent), size = isz, class = F.trim(stc) })
                     local nw = ui_add(row, { tag = "box", class = "list-name-wrap" })
                     if nw ~= nil then
-                        ui_add(nw, { tag = "label", class = "list-row-name" .. stc .. F.tag_cls(fp), text = ent.name })
+                        ui_add(nw, { tag = "label", class = "list-row-name" .. stc .. F.tag_cls(fp), text = disp })
                     end
                     ui_add(row, { tag = "label", class = "caption list-row-size" .. stc, text = sz })
                     ui_add(row, { tag = "label", class = "caption list-row-type" .. stc, text = F.entry_kind(ent) })
@@ -1436,6 +1482,7 @@ function F.render_view()
             for i = 1, count do
                 local ent = S.visible[i]
                 local fp = F.join(t.path, ent.name)
+                local disp = F.entry_display_name(t.path, ent)
                 local sel = (t.selected[i] == true)
                 local stc = F.state_cls(fp, ent.name)
                 local row = ui_add("miller-left-list", {
@@ -1445,8 +1492,8 @@ function F.render_view()
                 })
                 if row ~= nil then
                     ui_add(row, { tag = "icon", icon = F.entry_icon(ent), size = isz, class = F.trim(stc) })
-                    ui_add(row, { tag = "label", class = "miller-row-name" .. stc .. F.tag_cls(fp), text = ent.name })
-                    if ent.is_dir then ui_add(row, { tag = "icon", icon = "pan-end-symbolic", size = 12, class = "miller-chevron" }) end
+                    ui_add(row, { tag = "label", class = "miller-row-name" .. stc .. F.tag_cls(fp), text = disp })
+                    if F.is_plain_dir(ent) then ui_add(row, { tag = "icon", icon = "pan-end-symbolic", size = 12, class = "miller-chevron" }) end
                 end
             end
         end
@@ -1594,7 +1641,7 @@ function F.create_tab(start_path, vm)
         ui_show_toast("Maximum of " .. tostring(C.MAX_TABS) .. " tabs open")
         return
     end
-    local target = F.norm_path(start_path or "/home")
+    local target = F.norm_path(start_path or "/Home")
     table.insert(S.tabs, {
         path = target, history = { target }, hist_idx = 1,
         view_mode = vm or F.tab().view_mode, selected = {}, anchor_idx = 0, cursor_idx = 0,
@@ -1619,9 +1666,9 @@ function F.close_tab(idx)
     if idx < 1 or idx > #S.tabs then return end
     F.push_closed_tab(S.tabs[idx].path)
     if #S.tabs <= 1 then
-        S.tabs[1].history, S.tabs[1].hist_idx = { "/home" }, 1
+        S.tabs[1].history, S.tabs[1].hist_idx = { "/Home" }, 1
         S.tabs[1].search, S.tabs[1].show_hidden_override = "", false
-        F.load_dir("/home", false)
+        F.load_dir("/Home", false)
         return
     end
     table.remove(S.tabs, idx)
@@ -1651,7 +1698,7 @@ function F.render_search_pop()
         })
         if rn ~= nil then
             ui_add(rn, { tag = "icon", icon = r.icon, size = 16 })
-            ui_add(rn, { tag = "label", class = "search-res-name", text = r.name })
+            ui_add(rn, { tag = "label", class = "search-res-name", text = r.display_name or r.name })
             if r.rel ~= "" then ui_add(rn, { tag = "label", class = "caption search-res-path", text = r.rel }) end
         end
     end
@@ -1666,7 +1713,7 @@ function F.run_search(query)
         return
     end
     local p_here, s_here, p_sub, s_sub, bms = {}, {}, {}, {}, {}
-    local allow_h = S.show_hidden or t.show_hidden_override or (t.path == "/.trash")
+    local allow_h = S.show_hidden or t.show_hidden_override or (t.path == "/Trash")
     local queue = { { path = t.path, depth = 0, rel = "" } }
     local head, visited, max_dirs = 1, 0, 32
     while head <= #queue and visited < max_dirs do
@@ -1678,19 +1725,21 @@ function F.run_search(query)
             for i = 1, #entries do
                 local ent = entries[i]
                 if allow_h or (not F.is_hidden(ent.name)) then
-                    local lo = string.lower(ent.name)
+                    local disp = F.entry_display_name(cur.path, ent)
+                    local lo = string.lower(disp)
+                    local lo_raw = string.lower(ent.name)
                     local fp = F.join(cur.path, ent.name)
-                    local pre = F.starts_with(lo, q)
-                    if pre or F.find_plain(lo, q) ~= nil then
+                    local pre = F.starts_with(lo, q) or F.starts_with(lo_raw, q)
+                    if pre or F.find_plain(lo, q) ~= nil or F.find_plain(lo_raw, q) ~= nil then
                         local rec = {
-                            name = ent.name, full_path = fp, parent_dir = cur.path, rel = cur.rel,
-                            is_dir = ent.is_dir, icon = F.entry_icon(ent),
+                            name = ent.name, display_name = disp, full_path = fp, parent_dir = cur.path, rel = cur.rel,
+                            is_dir = F.is_plain_dir(ent), icon = F.entry_icon(ent),
                             group = (cur.depth == 0) and "In This Folder" or "Below This Folder",
                         }
                         if cur.depth == 0 then table.insert(pre and p_here or s_here, rec)
                         else table.insert(pre and p_sub or s_sub, rec) end
                     end
-                    if ent.is_dir and cur.depth < 3 and #queue < max_dirs then
+                    if F.is_plain_dir(ent) and cur.depth < 3 and #queue < max_dirs then
                         table.insert(queue, { path = fp, depth = cur.depth + 1, rel = (cur.rel == "") and ent.name or (cur.rel .. "/" .. ent.name) })
                     end
                 end
@@ -1701,7 +1750,7 @@ function F.run_search(query)
         local bm = S.bookmarks[i]
         if F.find_plain(string.lower(bm.label), q) ~= nil then
             table.insert(bms, {
-                name = bm.label, full_path = bm.path, parent_dir = F.parent(bm.path), rel = bm.path,
+                name = bm.label, display_name = bm.label, full_path = bm.path, parent_dir = F.parent(bm.path), rel = bm.path,
                 is_dir = true, icon = "folder-symbolic", group = "Bookmarks",
             })
         end
@@ -1766,7 +1815,7 @@ function F.do_undo()
             if F.move_item(it.trash_path, F.join(it.orig_dir, it.orig_name), it.is_dir) then S.trash_origins[it.trash_name] = nil else ok = false end
         end
     elseif act.kind == "restore" then
-        F.mkdir_p("/.trash")
+        F.mkdir_p("/Trash")
         for i = #act.items, 1, -1 do
             local it = act.items[i]
             if F.move_item(it.restored_path, it.trash_path, it.is_dir) then
@@ -1794,7 +1843,7 @@ function F.do_redo()
     elseif act.kind == "move" then
         for i = 1, #act.items do if not F.move_item(act.items[i].src, act.items[i].dst, act.items[i].is_dir) then ok = false end end
     elseif act.kind == "trash" then
-        F.mkdir_p("/.trash")
+        F.mkdir_p("/Trash")
         for i = 1, #act.items do
             local it = act.items[i]
             if F.move_item(F.join(it.orig_dir, it.orig_name), it.trash_path, it.is_dir) then
@@ -1817,20 +1866,29 @@ end
 
 function F.open_entry(ent, base_dir)
     if ent == nil then return end
-    local fp = F.join(base_dir or F.tab().path, ent.name)
-    local lo = string.lower(ent.name)
-    if ent.is_dir then F.load_dir(fp, true)
-    elseif ent.is_app or F.ends_with(lo, ".app") then ui_launch_app(fp); ui_show_toast("Launching " .. ent.name)
-    elseif F.is_text_file(ent.name) then ui_launch_app("/apps/Code.app"); ui_show_toast("Opening " .. ent.name .. " in Code")
-    elseif F.is_image(ent.name) then ui_launch_app("/apps/ImageViewer.app"); ui_show_toast("Opening " .. ent.name .. " in Image Viewer")
-    else ui_show_toast(ent.name .. " (" .. F.fmt_size(ent.size or 0) .. ")") end
+    local dir = base_dir or F.tab().path
+    local fp = F.join(dir, ent.name)
+    if F.is_app_bundle(ent) then
+        ui_launch_app(fp)
+        ui_show_toast("Launching " .. F.entry_display_name(dir, ent))
+    elseif ent.is_dir then
+        F.load_dir(fp, true)
+    elseif F.is_text_file(ent.name) then
+        ui_launch_app("/Applications/Code.app")
+        ui_show_toast("Opening " .. ent.name .. " in Code")
+    elseif F.is_image(ent.name) then
+        ui_launch_app("/Applications/ImageViewer.app")
+        ui_show_toast("Opening " .. ent.name .. " in Image Viewer")
+    else
+        ui_show_toast(ent.name .. " (" .. F.fmt_size(ent.size or 0) .. ")")
+    end
 end
 
 function F.set_clipboard(mode)
     local t = F.tab()
     local idxs = F.sel_indices(t)
     if #idxs == 0 then ui_show_toast("Select items first"); return end
-    if mode == "copy" and t.path == "/.trash" then
+    if mode == "copy" and t.path == "/Trash" then
         mode = "cut"
         ui_show_toast("Items in Trash are cut rather than copied")
     end
@@ -1963,21 +2021,21 @@ function F.open_prompt(mode, label, init, btn, ico)
 end
 
 function F.close_prompt()
-    S.prompt_mode, S.prompt_text, S.prompt_path, S.prompt_name, S.prompt_bm_idx = nil, "", "", "", 0
+    S.prompt_mode, S.prompt_text, S.prompt_path, S.prompt_name, S.prompt_is_app, S.prompt_bm_idx = nil, "", "", "", false, 0
     ui_add_class("prompt-bar", "hidden")
     ui_focus(nil)
 end
 
 function F.new_folder_now()
     local t = F.tab()
-    if t.not_found or t.path == "/.trash" then ui_show_toast("Cannot create a folder here"); return end
+    if t.not_found or t.path == "/Trash" then ui_show_toast("Cannot create a folder here"); return end
     local name = F.unique_name(t.path, "untitled folder", false)
     local fp = F.join(t.path, name)
     if fs_mkdir(fp) then
         F.push_undo({ kind = "mkdir", label = "New Folder", path = fp })
         F.load_dir(t.path, false, name)
         F.refresh_volume()
-        S.prompt_name, S.prompt_path = name, fp
+        S.prompt_name, S.prompt_path, S.prompt_is_app = name, fp, false
         F.open_prompt("rename", "Rename Folder:", name, "Rename", "folder-new-symbolic")
     else
         F.open_prompt("mkdir", "New Folder:", name, "Create", "folder-new-symbolic")
@@ -1995,7 +2053,7 @@ function F.update_bulk_preview()
     for i = 1, #S.bulk_items do
         local it = S.bulk_items[i]
         local stem, ext = F.split_ext(it.name)
-        if it.is_dir then stem, ext = it.name, "" end
+        if F.is_plain_dir(it) then stem, ext = it.name, "" end
         local base = stem
         if S.bulk_mode == 1 then base = S.bulk_replace
         elseif S.bulk_mode == 2 then base = F.replace_plain(stem, S.bulk_find, S.bulk_sub) end
@@ -2049,17 +2107,19 @@ function F.start_rename()
         return
     end
     local ent = S.visible[idxs[1]]
-    S.prompt_name, S.prompt_path = ent.name, F.join(t.path, ent.name)
-    F.open_prompt("rename", "Rename:", ent.name, "Rename", "document-edit-symbolic")
+    local strip_app = (F.norm_path(t.path) == "/Applications" and F.is_app_bundle(ent) and F.ends_with(string.lower(ent.name), ".app"))
+    S.prompt_name, S.prompt_path, S.prompt_is_app = ent.name, F.join(t.path, ent.name), strip_app
+    local init_val = strip_app and F.entry_display_name(t.path, ent) or ent.name
+    F.open_prompt("rename", "Rename:", init_val, "Rename", "document-edit-symbolic")
 end
 
 function F.trash_items(items)
-    if #items == 0 or (not F.mkdir_p("/.trash")) then return end
+    if #items == 0 or (not F.mkdir_p("/Trash")) then return end
     local recs = {}
     for i = 1, #items do
         local it = items[i]
-        local tn = F.unique_name("/.trash", it.name, false)
-        local tp = F.join("/.trash", tn)
+        local tn = F.unique_name("/Trash", it.name, false)
+        local tp = F.join("/Trash", tn)
         if F.move_item(it.path, tp, it.is_dir) then
             local od = F.parent(it.path)
             S.trash_origins[tn] = { orig_dir = od, orig_name = it.name, is_dir = it.is_dir }
@@ -2080,7 +2140,7 @@ function F.restore_items(items)
     for i = 1, #items do
         local it = items[i]
         local meta = S.trash_origins[it.name]
-        local dst_dir = (meta ~= nil and meta.orig_dir) or "/home"
+        local dst_dir = (meta ~= nil and meta.orig_dir) or "/Home"
         local want = (meta ~= nil and meta.orig_name) or it.name
         if not F.mkdir_p(dst_dir) then dst_dir = "/" end
         local dst = F.join(dst_dir, F.unique_name(dst_dir, want, false))
@@ -2106,7 +2166,7 @@ function F.request_delete(force_perm)
         local ent = S.visible[idxs[i]]
         table.insert(items, { path = F.join(t.path, ent.name), name = ent.name, is_dir = ent.is_dir })
     end
-    if (not force_perm) and t.path ~= "/.trash" then F.trash_items(items); return end
+    if (not force_perm) and t.path ~= "/Trash" then F.trash_items(items); return end
     S.del_items, S.del_mode = items, "permanent"
     local title = (#items == 1) and ("Delete \"" .. items[1].name .. "\" permanently?") or ("Delete " .. F.fmt_items(#items) .. " permanently?")
     ui_show_dialog({
@@ -2117,11 +2177,11 @@ function F.request_delete(force_perm)
 end
 
 function F.request_empty_trash()
-    local raw = ui_list_dir("/.trash")
+    local raw = ui_list_dir("/Trash")
     if raw == nil or #raw == 0 then ui_show_toast("Trash is already empty"); return end
     S.del_items, S.del_mode = {}, "empty_trash"
     for i = 1, #raw do
-        table.insert(S.del_items, { path = F.join("/.trash", raw[i].name), name = raw[i].name, is_dir = raw[i].is_dir })
+        table.insert(S.del_items, { path = F.join("/Trash", raw[i].name), name = raw[i].name, is_dir = raw[i].is_dir })
     end
     ui_show_dialog({
         title = "Empty all items from Trash?",
@@ -2133,7 +2193,7 @@ end
 
 function F.open_properties(custom_path)
     local t = F.tab()
-    S.props_items, S.props_dir = {}, t.path
+    S.props_items, S.props_dir, S.props_is_app = {}, t.path, false
     if custom_path ~= nil then
         local p = F.norm_path(custom_path)
         table.insert(S.props_items, { name = F.display_name(p), is_dir = true, size = 0, full_path = p, is_vol = (p == "/") })
@@ -2155,16 +2215,19 @@ function F.open_properties(custom_path)
     ui_add_class("props-res-row", "hidden")
     if #S.props_items == 1 then
         local it = S.props_items[1]
+        local is_app = F.is_app_bundle(it)
+        local strip_app = (F.norm_path(S.props_dir) == "/Applications" and is_app and F.ends_with(string.lower(it.name), ".app"))
+        local disp = strip_app and F.entry_display_name(S.props_dir, it) or it.name
         ui_set_icon("props-icon", it.is_vol and "drive-harddisk" or F.entry_icon(it))
-        S.props_orig, S.props_name = it.name, it.name
-        if it.is_vol or t.path == "/.trash" then
+        S.props_orig, S.props_name, S.props_is_app = it.name, disp, strip_app
+        if it.is_vol or t.path == "/Trash" then
             ui_add_class("props-name-input", "hidden")
             ui_remove_class("props-multi-title", "hidden")
-            ui_set_text("props-multi-title", it.name)
+            ui_set_text("props-multi-title", disp)
         else
             ui_remove_class("props-name-input", "hidden")
             ui_add_class("props-multi-title", "hidden")
-            ui_set_value("props-name-input", it.name)
+            ui_set_value("props-name-input", disp)
         end
         ui_set_text("props-subtitle", it.is_vol and "Root GFS Volume" or F.entry_kind(it))
         ui_set_text("props-type", it.is_vol and "GFS Volume" or F.entry_kind(it))
@@ -2174,22 +2237,28 @@ function F.open_properties(custom_path)
             ui_set_text("props-size", F.fmt_bytes(b))
             ui_set_text("props-contains", tostring(dc) .. " folders, " .. tostring(fc) .. " files")
             ui_remove_class("props-contains-row", "hidden")
-            ui_remove_class("props-usage-box", "hidden")
-            ui_set_value("props-usage-bar", S.vol_permille)
-            ui_set_text("props-usage-caption", F.fmt_size(math.max(0, C.VOLUME_CAP - S.vol_used)) .. " free out of " .. F.fmt_size(C.VOLUME_CAP))
-            ui_set_text("props-obj-kind", it.is_vol and "Root Directory (GFS)" or "Directory Inode (GFS)")
-            ui_set_text("props-isolation", "Scoped handle traversal")
+            if is_app then
+                ui_add_class("props-usage-box", "hidden")
+                ui_set_text("props-obj-kind", "Application Bundle")
+                ui_set_text("props-isolation", "Isolated Proc / VmSpace / Job")
+            else
+                ui_remove_class("props-usage-box", "hidden")
+                ui_set_value("props-usage-bar", S.vol_permille)
+                ui_set_text("props-usage-caption", F.fmt_size(math.max(0, C.VOLUME_CAP - S.vol_used)) .. " free out of " .. F.fmt_size(C.VOLUME_CAP))
+                ui_set_text("props-obj-kind", it.is_vol and "Root Directory (GFS)" or "Directory Inode (GFS)")
+                ui_set_text("props-isolation", "Scoped handle traversal")
+            end
         else
             ui_set_text("props-size", F.fmt_bytes(it.size))
             ui_add_class("props-contains-row", "hidden")
             ui_add_class("props-usage-box", "hidden")
             ui_set_text("props-obj-kind", F.storage_tag(it))
-            ui_set_text("props-isolation", (it.is_app or F.ends_with(string.lower(it.name), ".app")) and "Isolated Proc / VmSpace / Job" or "Read/Write under storage_folder")
+            ui_set_text("props-isolation", is_app and "Isolated Proc / VmSpace / Job" or "Read/Write under storage_folder")
         end
     else
         local dc, fc, b = 0, 0, 0
         for i = 1, #S.props_items do
-            if S.props_items[i].is_dir then dc = dc + 1 else fc = fc + 1; b = b + (S.props_items[i].size or 0) end
+            if F.is_plain_dir(S.props_items[i]) then dc = dc + 1 else fc = fc + 1; b = b + (S.props_items[i].size or 0) end
         end
         ui_set_icon("props-icon", "folder")
         ui_add_class("props-name-input", "hidden")
@@ -2354,7 +2423,7 @@ end
 function on_crumb_menu_action(aid)
     local target = S.crumb_paths[S.ctx_crumb]
     if aid == "open_tab" and target ~= nil then F.create_tab(target)
-    elseif aid == "terminal" then ui_launch_app("/apps/Terminal.app"); ui_show_toast("Opening Terminal in " .. F.tab().path)
+    elseif aid == "terminal" then ui_launch_app("/Applications/Terminal.app"); ui_show_toast("Opening Terminal in " .. F.tab().path)
     else
         local sp = S.ctx_sibs[F.parse_idx(aid, "sib-")]
         if sp ~= nil then F.load_dir(sp, true) end
@@ -2449,10 +2518,10 @@ end
 function on_toggle_hidden_chk(v) S.show_hidden = (v == true); F.tab().show_hidden_override = false; F.load_dir(F.tab().path, false) end
 function on_toggle_preview_chk(v) S.show_preview = (v == true); if F.tab().view_mode == "miller" then F.update_miller_right() end end
 function on_menu_new_folder() F.close_overlays(); F.new_folder_now() end
-function on_menu_terminal() F.close_overlays(); ui_launch_app("/apps/Terminal.app"); ui_show_toast("Opening Terminal in " .. F.tab().path) end
+function on_menu_terminal() F.close_overlays(); ui_launch_app("/Applications/Terminal.app"); ui_show_toast("Opening Terminal in " .. F.tab().path) end
 
 -- TabBar callbacks
-function on_new_tab() F.create_tab("/home") end
+function on_new_tab() F.create_tab("/Home") end
 function on_tab_click(nid) F.switch_tab(F.parse_idx(nid, "tab-")) end
 function on_tab_close(nid) F.close_tab(F.parse_idx(nid, "tab-close-")) end
 
@@ -2516,14 +2585,14 @@ function on_toggle_devices_section()
     else ui_add_class("devices-group", "hidden"); ui_set_icon("chev-devices", "pan-end-symbolic") end
 end
 
-function on_place_home()     F.load_dir("/home", true)     end
-function on_place_apps()     F.load_dir("/apps", true)     end
-function on_place_settings() F.load_dir("/settings", true) end
-function on_place_trash()    F.load_dir("/.trash", true)   end
-function on_place_root()     F.load_dir("/", true)         end
+function on_place_home()     F.load_dir("/Home", true)         end
+function on_place_apps()     F.load_dir("/Applications", true) end
+function on_place_settings() F.load_dir("/Settings", true)     end
+function on_place_trash()    F.load_dir("/Trash", true)        end
+function on_place_root()     F.load_dir("/", true)             end
 
 function on_place_context(nid, x, y)
-    local map = { ["place-home"] = "/home", ["place-apps"] = "/apps", ["place-settings"] = "/settings" }
+    local map = { ["place-home"] = "/Home", ["place-apps"] = "/Applications", ["place-settings"] = "/Settings" }
     S.ctx_place = map[nid] or ""
     if S.ctx_place == "" then return end
     ui_show_menu(x or 140, y or 120, {
@@ -2542,7 +2611,7 @@ function on_place_menu_action(aid)
 end
 
 function on_trash_sidebar_context(nid, x, y)
-    local raw = ui_list_dir("/.trash")
+    local raw = ui_list_dir("/Trash")
     ui_show_menu(x or 140, y or 200, {
         { id = "open", label = "Open", icon = "document-open-symbolic" },
         { id = "open_tab", label = "Open in New Tab", icon = "tab-new-symbolic" },
@@ -2552,8 +2621,8 @@ function on_trash_sidebar_context(nid, x, y)
 end
 
 function on_trash_sidebar_menu_action(aid)
-    if aid == "open" then F.load_dir("/.trash", true)
-    elseif aid == "open_tab" then F.create_tab("/.trash")
+    if aid == "open" then F.load_dir("/Trash", true)
+    elseif aid == "open_tab" then F.create_tab("/Trash")
     elseif aid == "empty_trash" then F.request_empty_trash() end
 end
 
@@ -2603,19 +2672,19 @@ end
 -- Trash Action Bar, Empty/Hidden/Not-Found & Prompt callbacks
 function on_trash_restore_action()
     local t = F.tab()
-    if t.path ~= "/.trash" then return end
+    if t.path ~= "/Trash" then return end
     local idxs = F.sel_indices(t)
     local items = {}
     if #idxs > 0 then
-        for i = 1, #idxs do local e = S.visible[idxs[i]]; table.insert(items, { path = F.join("/.trash", e.name), name = e.name, is_dir = e.is_dir }) end
+        for i = 1, #idxs do local e = S.visible[idxs[i]]; table.insert(items, { path = F.join("/Trash", e.name), name = e.name, is_dir = e.is_dir }) end
     else
-        for i = 1, #S.visible do local e = S.visible[i]; table.insert(items, { path = F.join("/.trash", e.name), name = e.name, is_dir = e.is_dir }) end
+        for i = 1, #S.visible do local e = S.visible[i]; table.insert(items, { path = F.join("/Trash", e.name), name = e.name, is_dir = e.is_dir }) end
     end
     F.restore_items(items)
 end
 
 function on_trash_empty_action()
-    if F.tab().path ~= "/.trash" then return end
+    if F.tab().path ~= "/Trash" then return end
     if F.sel_count() > 0 then F.request_delete(true) else F.request_empty_trash() end
 end
 
@@ -2629,7 +2698,7 @@ end
 
 function on_create_missing_folder()
     local t = F.tab()
-    if t.path == "/.trash" then return end
+    if t.path == "/Trash" then return end
     if F.mkdir_p(t.path) then
         F.push_undo({ kind = "mkdir", label = "Create Folder", path = t.path })
         F.load_dir(t.path, false)
@@ -2647,13 +2716,16 @@ function on_prompt_submit(text) S.prompt_text = text or S.prompt_text; on_prompt
 function on_prompt_confirm()
     local name = F.trim(S.prompt_text)
     if name == "" then ui_show_toast("Please enter a valid name"); return end
-    local mode, old_path, old_name, bm_idx = S.prompt_mode, S.prompt_path, S.prompt_name, S.prompt_bm_idx
+    local mode, old_path, old_name, is_app_rename, bm_idx = S.prompt_mode, S.prompt_path, S.prompt_name, S.prompt_is_app, S.prompt_bm_idx
     if mode == "bookmark_rename" then
         F.close_prompt()
         if S.bookmarks[bm_idx] ~= nil then S.bookmarks[bm_idx].label = name; F.rebuild_bookmarks() end
         return
     end
     if not F.valid_name(name) then ui_show_toast("Name cannot contain '/' or '..'"); return end
+    if mode == "rename" and is_app_rename and (not F.ends_with(string.lower(name), ".app")) then
+        name = name .. ".app"
+    end
     local t = F.tab()
     F.close_prompt()
     if mode == "mkdir" then
@@ -2669,7 +2741,8 @@ function on_prompt_confirm()
             F.push_undo({ kind = "rename", label = "Rename", old_path = old_path, new_path = dst })
             F.load_dir(t.path, false, name)
             F.refresh_volume()
-            ui_show_toast("Renamed to \"" .. name .. "\"")
+            local disp = is_app_rename and F.entry_display_name(t.path, { name = name, is_app = true }) or name
+            ui_show_toast("Renamed to \"" .. disp .. "\"")
         else ui_show_toast("Could not rename \"" .. old_name .. "\"") end
     end
 end
@@ -2690,7 +2763,7 @@ function F.click_item(idx)
     local t = F.tab()
     local ent = S.visible[idx]
     if ent == nil then return end
-    if (not S.singleclick_select) and ent.is_dir and F.sel_count(t) <= 1 and t.view_mode ~= "miller" then
+    if (not S.singleclick_select) and (ent.is_dir or F.is_app_bundle(ent)) and F.sel_count(t) <= 1 and t.view_mode ~= "miller" then
         F.open_entry(ent)
         return
     end
@@ -2704,7 +2777,7 @@ function on_miller_left_click(nid) local i = F.parse_idx(nid, "mitem-"); if i >=
 function on_miller_parent_click(nid)
     local pe = S.m_parent[F.parse_idx(nid, "mparent-")]
     if pe == nil then return end
-    if pe.is_dir then
+    if F.is_plain_dir(pe) then
         local target = F.join(S.m_parent_dir, pe.name)
         if target ~= F.tab().path then F.load_dir(target, true) end
     else
@@ -2720,7 +2793,7 @@ end
 function on_miller_right_click(nid)
     local ce = S.m_right[F.parse_idx(nid, "mchild-")]
     if ce ~= nil then
-        if ce.is_dir then F.load_dir(F.join(S.m_right_dir, ce.name), true)
+        if F.is_plain_dir(ce) then F.load_dir(F.join(S.m_right_dir, ce.name), true)
         else F.load_dir(S.m_right_dir, true, ce.name) end
     end
 end
@@ -2746,16 +2819,22 @@ function on_item_context(nid, x, y)
     if not t.selected[idx] then F.select_one(idx) end
     local ent, sc = S.visible[idx], F.sel_count(t)
     local has_clip = (S.clip.mode ~= nil and #S.clip.items > 0)
-    local open_lbl = (sc == 1 and (ent.is_app or F.ends_with(string.lower(ent.name), ".app"))) and "Launch Application" or "Open"
+    local is_app = F.is_app_bundle(ent)
+    local is_pdir = F.is_plain_dir(ent)
+    local open_lbl = (sc == 1 and is_app) and "Launch Application" or "Open"
     local items = { { id = "open", label = open_lbl, icon = "document-open-symbolic", accel = "Enter" } }
-    if sc == 1 and ent.is_dir then table.insert(items, { id = "open_tab", label = "Open in New Tab", icon = "tab-new-symbolic" }) end
-    if t.path == "/.trash" then
+    if sc == 1 and is_app and ent.is_dir then
+        table.insert(items, { id = "package_contents", label = "Show Package Contents", icon = "folder-open-symbolic" })
+    elseif sc == 1 and is_pdir then
+        table.insert(items, { id = "open_tab", label = "Open in New Tab", icon = "tab-new-symbolic" })
+    end
+    if t.path == "/Trash" then
         table.insert(items, { id = "restore", label = "Restore", icon = "edit-undo-symbolic" })
     else
         table.insert(items, { separator = true })
         table.insert(items, { id = "cut", label = "Cut", icon = "edit-cut-symbolic", accel = "Ctrl+X" })
         table.insert(items, { id = "copy", label = "Copy", icon = "edit-copy-symbolic", accel = "Ctrl+C" })
-        if sc == 1 and ent.is_dir and has_clip then
+        if sc == 1 and is_pdir and has_clip then
             table.insert(items, { id = "paste_into", label = "Paste into Folder", icon = "edit-paste-symbolic", accel = "Ctrl+Shift+V" })
         else
             table.insert(items, { id = "duplicate", label = "Duplicate", icon = "edit-copy-symbolic" })
@@ -2764,13 +2843,13 @@ function on_item_context(nid, x, y)
     table.insert(items, { separator = true })
     table.insert(items, { id = "rename", label = (sc >= 2) and "Bulk Rename…" or "Rename…", icon = "document-edit-symbolic", accel = "F2" })
     table.insert(items, { id = "tag_color", label = "Tag Color…", icon = "tag-symbolic" })
-    if sc == 1 and ent.is_dir and t.path ~= "/.trash" then
+    if sc == 1 and is_pdir and t.path ~= "/Trash" then
         table.insert(items, { id = "bookmark", label = "Add to Bookmarks", icon = "bookmark-new-symbolic", accel = "Ctrl+D" })
     end
     table.insert(items, { id = "copy_path", label = "Copy Path", icon = "edit-copy-symbolic" })
     table.insert(items, { id = "properties", label = "Properties…", icon = "document-properties-symbolic", accel = "Alt+Enter" })
     table.insert(items, { separator = true })
-    if t.path ~= "/.trash" then
+    if t.path ~= "/Trash" then
         table.insert(items, { id = "trash", label = "Move to Trash", icon = "user-trash-symbolic", accel = "Del" })
     else
         table.insert(items, { id = "delete_perm", label = "Delete Permanently…", icon = "edit-delete-symbolic", accel = "Del", destructive = true })
@@ -2783,6 +2862,7 @@ function on_item_menu_action(aid)
     local ent = S.visible[F.primary_sel(t)]
     if ent == nil then return end
     if aid == "open" then F.open_entry(ent)
+    elseif aid == "package_contents" then F.load_dir(F.join(t.path, ent.name), true)
     elseif aid == "open_tab" then F.create_tab(F.join(t.path, ent.name))
     elseif aid == "restore" then on_trash_restore_action()
     elseif aid == "cut" then F.set_clipboard("cut")
@@ -2828,7 +2908,7 @@ function on_bg_context_menu(nid, x, y)
     local t = F.tab()
     local has_clip = (S.clip.mode ~= nil and #S.clip.items > 0)
     ui_show_menu(x or 300, y or 180, {
-        { id = "new_folder", label = "New Folder", icon = "folder-new-symbolic", accel = "Ctrl+Shift+N", disabled = (t.path == "/.trash" or t.not_found) },
+        { id = "new_folder", label = "New Folder", icon = "folder-new-symbolic", accel = "Ctrl+Shift+N", disabled = (t.path == "/Trash" or t.not_found) },
         { id = "new_tab", label = "New Tab", icon = "tab-new-symbolic", accel = "Ctrl+T" },
         { separator = true },
         { id = "paste", label = "Paste", icon = "edit-paste-symbolic", accel = "Ctrl+V", disabled = (not has_clip) or t.not_found },
@@ -2845,7 +2925,7 @@ end
 
 function on_bg_menu_action(aid)
     if aid == "new_folder" then F.new_folder_now()
-    elseif aid == "new_tab" then F.create_tab("/home")
+    elseif aid == "new_tab" then F.create_tab("/Home")
     elseif aid == "paste" then F.start_paste(F.tab().path)
     elseif aid == "select_all" then
         local t = F.tab()
@@ -2856,12 +2936,13 @@ function on_bg_menu_action(aid)
     elseif aid == "hidden" then F.toggle_hidden()
     elseif aid == "refresh" then on_refresh_click()
     elseif aid == "bookmark" then F.add_bookmark(F.tab().path)
-    elseif aid == "terminal" then ui_launch_app("/apps/Terminal.app"); ui_show_toast("Opening Terminal in " .. F.tab().path)
+    elseif aid == "terminal" then ui_launch_app("/Applications/Terminal.app"); ui_show_toast("Opening Terminal in " .. F.tab().path)
     elseif aid == "props" then F.open_properties(F.tab().path) end
 end
 
 function on_insp_open() local e = S.visible[F.primary_sel()]; if e ~= nil then F.open_entry(e) end end
-function on_insp_open_code() local e = S.visible[F.primary_sel()]; if e ~= nil then ui_launch_app("/apps/Code.app"); ui_show_toast("Opening " .. e.name .. " in Code") end end
+function on_insp_package_contents() local t = F.tab(); local e = S.visible[F.primary_sel(t)]; if e ~= nil and e.is_dir then F.load_dir(F.join(t.path, e.name), true) end end
+function on_insp_open_code() local e = S.visible[F.primary_sel()]; if e ~= nil then ui_launch_app("/Applications/Code.app"); ui_show_toast("Opening " .. e.name .. " in Code") end end
 function on_insp_properties() F.open_properties(nil) end
 
 function on_props_tab_change(idx) ui_set_active("props-stack", (idx == 1) and "props-tab-storage" or "props-tab-general") end
@@ -2869,7 +2950,9 @@ function on_props_name_input(t) S.props_name = t or "" end
 
 function on_props_name_submit(text)
     local nn = F.trim(text or S.props_name)
-    if #S.props_items ~= 1 or nn == "" or nn == S.props_orig or (not F.valid_name(nn)) then return end
+    if #S.props_items ~= 1 or nn == "" or (not F.valid_name(nn)) then return end
+    if S.props_is_app and (not F.ends_with(string.lower(nn), ".app")) then nn = nn .. ".app" end
+    if nn == S.props_orig then return end
     if F.find_in_dir(S.props_dir, nn) ~= nil then ui_show_toast("An item named \"" .. nn .. "\" already exists"); return end
     local it = S.props_items[1]
     local dst = F.join(S.props_dir, nn)
@@ -2878,7 +2961,8 @@ function on_props_name_submit(text)
         it.full_path, it.name, S.props_orig = dst, nn, nn
         ui_set_text("props-location", dst)
         F.load_dir(F.tab().path, false, nn)
-        ui_show_toast("Renamed to \"" .. nn .. "\"")
+        local disp = S.props_is_app and F.entry_display_name(S.props_dir, it) or nn
+        ui_show_toast("Renamed to \"" .. disp .. "\"")
     end
 end
 
@@ -2961,7 +3045,7 @@ function on_confirm_delete()
     for i = 1, #items do
         if F.delete_recursive(items[i].path, items[i].is_dir) then
             del = del + 1
-            if mode == "empty_trash" or F.parent(items[i].path) == "/.trash" then S.trash_origins[items[i].name] = nil end
+            if mode == "empty_trash" or F.parent(items[i].path) == "/Trash" then S.trash_origins[items[i].name] = nil end
         end
     end
     if mode == "empty_trash" then S.trash_origins = {}; F.purge_trash_undo() end
@@ -3007,9 +3091,9 @@ function on_key(key, mods)
         if key == "left" then on_nav_back()
         elseif key == "right" then on_nav_forward()
         elseif key == "up" then on_nav_up()
-        elseif key == "down" then local e = S.visible[F.primary_sel()]; if e ~= nil and e.is_dir then F.open_entry(e) end
-        elseif key == "home" then F.load_dir("/home", true)
-        elseif key == "t" then F.load_dir("/.trash", true)
+        elseif key == "down" then local e = S.visible[F.primary_sel()]; if e ~= nil and (e.is_dir or F.is_app_bundle(e)) then F.open_entry(e) end
+        elseif key == "home" then F.load_dir("/Home", true)
+        elseif key == "t" then F.load_dir("/Trash", true)
         elseif key == "/" then F.load_dir("/", true)
         elseif key == "enter" then F.open_properties(nil) end
         return
@@ -3018,7 +3102,7 @@ function on_key(key, mods)
     if ctrl then
         if key == "t" and shift then
             if #S.closed_tabs > 0 then on_closed_tab_restore("ct-1") else ui_show_toast("No recently closed tabs") end
-        elseif key == "t" then F.create_tab("/home")
+        elseif key == "t" then F.create_tab("/Home")
         elseif key == "w" then F.close_tab(S.active_tab)
         elseif key == "k" and shift then F.create_tab(F.tab().path, F.tab().view_mode)
         elseif key == "tab" or key == "page_down" or key == "page_up" then
@@ -3034,7 +3118,7 @@ function on_key(key, mods)
         elseif key == "d" then
             local t = F.tab()
             local e = S.visible[F.primary_sel(t)]
-            F.add_bookmark((e ~= nil and e.is_dir) and F.join(t.path, e.name) or t.path)
+            F.add_bookmark((e ~= nil and F.is_plain_dir(e)) and F.join(t.path, e.name) or t.path)
         elseif key == "n" and shift then F.new_folder_now()
         elseif key == "1" then F.set_view_mode("grid")
         elseif key == "2" then F.set_view_mode("list")
@@ -3065,7 +3149,7 @@ function on_key(key, mods)
         elseif key == "v" and shift then
             local t = F.tab()
             local e = S.visible[F.primary_sel(t)]
-            F.start_paste((e ~= nil and e.is_dir and F.sel_count(t) == 1) and F.join(t.path, e.name) or t.path)
+            F.start_paste((e ~= nil and F.is_plain_dir(e) and F.sel_count(t) == 1) and F.join(t.path, e.name) or t.path)
         elseif key == "v" then F.start_paste(F.tab().path)
         elseif key == "z" and shift then F.do_redo()
         elseif key == "z" then F.do_undo() end
@@ -3083,14 +3167,14 @@ function on_key(key, mods)
     elseif key == "enter" then
         local e = S.visible[F.primary_sel(t)]
         if e ~= nil then
-            if shift and e.is_dir then F.create_tab(F.join(t.path, e.name)) else F.open_entry(e) end
+            if shift and F.is_plain_dir(e) then F.create_tab(F.join(t.path, e.name)) else F.open_entry(e) end
         end
     elseif key == "home" and total > 0 then if shift then F.select_range(1) else F.select_one(1) end
     elseif key == "end" and total > 0 then if shift then F.select_range(total) else F.select_one(total) end
     elseif key == "right" then
         if t.view_mode == "miller" then
             local e = S.visible[F.primary_sel(t)]
-            if e ~= nil and e.is_dir then F.load_dir(F.join(t.path, e.name), true) end
+            if e ~= nil and F.is_plain_dir(e) then F.load_dir(F.join(t.path, e.name), true) end
         elseif total > 0 then
             local nxt = (t.cursor_idx >= total) and 1 or (t.cursor_idx + 1)
             if shift then F.select_range(nxt) else F.select_one(nxt) end
@@ -3119,5 +3203,5 @@ end
 F.apply_zoom_classes()
 F.update_zoom_ui()
 F.update_undo_ui()
-F.load_dir("/", false)
+F.load_dir("/Home", false)
 F.refresh_volume()

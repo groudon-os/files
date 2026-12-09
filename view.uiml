@@ -13,7 +13,7 @@
                 <button id="btn-loc-refresh" class="flat loc-action-btn" icon="view-refresh-symbolic" tooltip="Reload this folder (F5)" on-click="on_refresh_click"/>
             </box>
             <box id="path-edit-bar" class="loc-row hidden">
-                <text-field id="path-input" class="loc-entry" value="/" placeholder="Search or Type Path" on-input="on_path_input" on-submit="on_path_submit"/>
+                <text-field id="path-input" class="loc-entry" value="/Home" placeholder="Search or Type Path" on-input="on_path_input" on-submit="on_path_submit"/>
                 <button id="btn-path-complete" class="flat loc-hint-btn hidden" tooltip="Accept folder completion (Tab)" on-click="on_accept_completion"/>
                 <button id="btn-loc-go" class="flat loc-action-btn" icon="go-jump-symbolic" tooltip="Navigate to path (Enter)" on-click="on_path_go_click"/>
             </box>
@@ -37,7 +37,7 @@
                     </box>
                     <box id="bookmarks-group" class="sidebar-group">
                         <list-box id="places-list" class="sidebar-list">
-                            <box id="place-home" on-click="on_place_home" on-context-menu="on_place_context">
+                            <box id="place-home" checked="true" on-click="on_place_home" on-context-menu="on_place_context">
                                 <icon name="user-home-symbolic" size="16"/>
                                 <label class="sidebar-row-label">Home</label>
                             </box>
@@ -67,7 +67,7 @@
                     </box>
                     <box id="devices-group" class="sidebar-group">
                         <list-box id="devices-list" class="sidebar-list">
-                            <box id="place-root" class="storage-row" checked="true" on-click="on_place_root" on-context-menu="on_root_sidebar_context">
+                            <box id="place-root" class="storage-row" on-click="on_place_root" on-context-menu="on_root_sidebar_context">
                                 <icon name="drive-harddisk-symbolic" size="16"/>
                                 <box class="storage-meta">
                                     <label class="sidebar-row-label">Groudon HD</label>
@@ -197,6 +197,7 @@
                                                 </box>
                                                 <box class="insp-actions">
                                                     <button id="btn-insp-open" class="suggested compact-btn" icon="document-open-symbolic" on-click="on_insp_open">Open</button>
+                                                    <button id="btn-insp-contents" class="compact-btn hidden" icon="folder-open-symbolic" on-click="on_insp_package_contents">Show Package Contents</button>
                                                     <button id="btn-insp-code" class="compact-btn hidden" icon="document-edit-symbolic" on-click="on_insp_open_code">Code</button>
                                                     <button id="btn-insp-props" class="compact-btn" on-click="on_insp_properties">Properties…</button>
                                                 </box>
