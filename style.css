@@ -2,7 +2,7 @@
  * Strictly conforms to docs/spec/15-milotic-uiml-and-css.md (finite v1 scope).
  */
 
-/* ---- HeaderBar Controls & Interactive Breadcrumb PathBar ---- */
+/* ---- HeaderBar Controls & Interactive LocationBar ---- */
 
 .tool-btn {
     min-width: 28pt;
@@ -10,23 +10,24 @@
     padding: 4pt 7pt;
 }
 
-.mode-active {
+.tool-active {
     background: @accent-bg;
     color: @accent-text;
     border: 1pt @accent-border;
+    border-radius: 4pt;
 }
 
-.mode-active:hover {
+.tool-active:hover {
     background: @accent-bg;
+    color: @accent-text;
     border: 1pt @accent;
 }
 
-.path-container {
+.location-bar {
     display: flex;
     direction: row;
     align: center;
-    min-width: 220pt;
-    max-width: 420pt;
+    min-width: 240pt;
     grow: 1;
 }
 
@@ -36,7 +37,7 @@
     align: center;
     gap: 2pt;
     padding: 2pt 4pt;
-    min-width: 220pt;
+    min-width: 240pt;
     min-height: 26pt;
     grow: 1;
     background: @view-bg;
@@ -44,6 +45,11 @@
     border-radius: 4pt;
     inner-highlight: 1pt @inner-highlight;
     overflow: clip;
+    cursor: text;
+}
+
+.path-bar:hover {
+    border: 1pt @border-strong;
 }
 
 .crumb-list {
@@ -87,20 +93,20 @@
     border-radius: 3pt;
 }
 
-.path-input {
-    min-width: 220pt;
+.location-input {
+    min-width: 240pt;
     min-height: 26pt;
     padding: 2pt 8pt;
     font-size: 12pt;
     grow: 1;
 }
 
-.header-search {
-    width: 148pt;
-    min-width: 110pt;
+.location-search {
+    min-width: 240pt;
     min-height: 26pt;
     padding: 2pt 10pt;
     font-size: 12pt;
+    grow: 1;
 }
 
 /* ---- Body, TabBar & Inline Action Prompt Bar ---- */
@@ -210,7 +216,22 @@
     font-size: 12pt;
 }
 
-/* ---- Sidebar & Storage Usage Meter ---- */
+/* ---- Crisp Elementary Sidebar & Bottom Storage Meter ---- */
+
+.sidebar {
+    display: flex;
+    direction: column;
+    background: @sidebar-bg;
+    padding: 6pt;
+    gap: 2pt;
+}
+
+.sidebar-top {
+    display: flex;
+    direction: column;
+    gap: 2pt;
+    grow: 1;
+}
 
 .sidebar-heading {
     font-size: 11pt;
@@ -219,11 +240,17 @@
     padding: 8pt 10pt 4pt 10pt;
 }
 
+/* Reserve 1pt transparent border on idle list-box rows to eliminate checked-state border jump */
+list-box > box {
+    border: 1pt transparent;
+}
+
 .disk-usage-card {
     display: flex;
     direction: column;
-    padding: 4pt 12pt 10pt 12pt;
+    padding: 10pt 10pt 4pt 10pt;
     gap: 5pt;
+    border-top: 1pt @border-subtle;
 }
 
 /* ---- Main File Views ---- */
@@ -240,11 +267,11 @@
     grow: 1;
 }
 
-/* Icon Grid View */
+/* Icon Grid View (5-column compact Pantheon grid with 2-line centered wrapped labels) */
 
 .icon-grid {
     display: grid;
-    grid-columns: repeat(4, 1fr);
+    grid-columns: repeat(5, 1fr);
     gap: 8pt;
     padding: 12pt;
 }
@@ -255,9 +282,11 @@
     align: center;
     justify: start;
     gap: 6pt;
-    padding: 10pt 6pt;
+    padding: 10pt 6pt 8pt 6pt;
+    min-height: 104pt;
     border-radius: 6pt;
     border: 1pt transparent;
+    overflow: clip;
     cursor: pointer;
 }
 
@@ -268,20 +297,22 @@
 .grid-item-selected {
     background: @accent-bg;
     border: 1pt @accent-border;
+    color: @accent-text;
 }
 
 .grid-item-selected:hover {
     background: @accent-bg;
     border: 1pt @accent;
+    color: @accent-text;
 }
 
 .grid-label {
     font-size: 12pt;
     font-weight: regular;
-    color: @text-primary;
     text-align: center;
-    text-overflow: ellipsis;
+    text-overflow: wrap;
     width: 100%;
+    max-height: 34pt;
 }
 
 .grid-label-selected {
@@ -289,14 +320,14 @@
     font-weight: semibold;
 }
 
-/* List View */
+/* List View (16pt matched horizontal inset + fixed shrink:0 Size & Type columns) */
 
 .col-header {
     display: flex;
     direction: row;
     align: center;
     gap: 8pt;
-    padding: 2pt 12pt;
+    padding: 2pt 16pt;
     min-height: 26pt;
     background: @window-bg;
     border-bottom: 1pt @border-subtle;
@@ -304,24 +335,28 @@
 
 .col-btn {
     min-height: 22pt;
-    padding: 2pt 6pt;
+    padding: 2pt 0pt;
     font-size: 11pt;
     font-weight: semibold;
     color: @text-secondary;
-    justify: start;
+    text-align: start;
 }
 
 .col-name-btn {
     grow: 1;
+    text-align: start;
 }
 
 .col-size-btn {
-    width: 78pt;
-    justify: end;
+    width: 82pt;
+    shrink: 0;
+    text-align: end;
 }
 
 .col-type-btn {
-    width: 116pt;
+    width: 118pt;
+    shrink: 0;
+    text-align: start;
 }
 
 .file-list {
@@ -329,31 +364,71 @@
     gap: 1pt;
 }
 
+.file-list > box {
+    min-height: 30pt;
+    padding: 5pt 9pt;
+    gap: 8pt;
+}
+
+.file-row:checked > label {
+    color: @accent-text;
+}
+
 .list-row-name {
     grow: 1;
+    text-align: start;
     text-overflow: ellipsis;
 }
 
 .list-row-size {
-    width: 74pt;
+    width: 82pt;
+    shrink: 0;
     text-align: end;
 }
 
 .list-row-type {
-    width: 112pt;
+    width: 118pt;
+    shrink: 0;
+    text-align: start;
     text-overflow: ellipsis;
 }
 
-/* Miller Columns View */
+/* Miller Columns View (Parent | Current | Child Folder or 64pt Preview Inspector) */
 
-.miller-col-left {
+.miller-columns {
+    display: flex;
+    direction: row;
+    grow: 1;
     background: @view-bg;
+}
+
+.miller-col-parent {
+    display: flex;
+    direction: column;
+    width: 174pt;
+    min-width: 120pt;
+    shrink: 1;
+    background: @view-bg;
+    border-right: 1pt @border-subtle;
+}
+
+.miller-col-current {
+    display: flex;
+    direction: column;
+    width: 204pt;
+    min-width: 140pt;
+    shrink: 1;
+    background: @view-bg;
+    border-right: 1pt @border-subtle;
 }
 
 .miller-right-pane {
     display: flex;
     direction: column;
+    width: 174pt;
+    min-width: 150pt;
     grow: 1;
+    shrink: 1;
     background: @view-bg;
 }
 
@@ -378,6 +453,12 @@
     gap: 1pt;
 }
 
+.miller-list > box {
+    min-height: 28pt;
+    padding: 4pt 8pt;
+    gap: 6pt;
+}
+
 .miller-row-name {
     grow: 1;
     text-overflow: ellipsis;
@@ -393,10 +474,17 @@
     gap: 8pt;
 }
 
+.insp-media {
+    width: 64pt;
+    height: 64pt;
+    shrink: 0;
+}
+
 .insp-title {
     text-align: center;
-    text-overflow: ellipsis;
+    text-overflow: wrap;
     width: 100%;
+    max-height: 40pt;
 }
 
 .insp-kind {
@@ -419,6 +507,7 @@
 .insp-key {
     font-weight: semibold;
     width: 62pt;
+    shrink: 0;
 }
 
 .insp-val {
@@ -464,4 +553,5 @@
 
 .status-right {
     text-align: end;
+    shrink: 0;
 }

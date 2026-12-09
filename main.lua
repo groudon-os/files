@@ -3,6 +3,7 @@
 
 local MAX_TABS = 8
 local VOLUME_CAPACITY_BYTES = 16777216 -- Default 16 MiB GFS volume
+local GRID_COLUMNS = 5
 
 -- Global preferences & view state
 local show_hidden = false
@@ -22,15 +23,17 @@ local tabs = {
 }
 local active_tab_idx = 1
 
--- Current directory cache & dynamic node lookup tables
+-- Current directory caches & dynamic node lookup tables
 local visible_entries = {}
+local miller_parent_entries = {}
+local miller_parent_dir_path = ""
 local miller_right_entries = {}
 local miller_right_dir_path = ""
 local crumb_paths = {}
 local grid_label_nids = {}
 
--- Interactive bar & confirmation dialog state
-local path_edit_open = false
+-- Interactive LocationBar, prompt bar & confirmation dialog state
+local location_mode = "crumbs"  -- "crumbs" | "edit" | "search"
 local path_edit_text = "/"
 local prompt_mode = nil         -- nil | "mkdir" | "rename"
 local prompt_text = ""
@@ -38,6 +41,7 @@ local prompt_target_path = ""
 local prompt_target_name = ""
 local pending_delete_path = ""
 local pending_delete_name = ""
+local pending_delete_mode = "permanent" -- "trash" | "permanent"
 
 -- Known `.app` bundle icons (verified present in assets/rayquaza/icons/icons.gvp)
 local APP_ICON_MAP = {
@@ -127,7 +131,6 @@ local function normalize_path(raw)
     if string.sub(p, 1, 1) ~= "/" then
         p = "/" .. p
     end
-    -- Collapse trailing slashes while preserving "/"
     while string.len(p) > 1 and string.sub(p, string.len(p), string.len(p)) == "/" do
         p = string.sub(p, 1, string.len(p) - 1)
     end
@@ -176,6 +179,14 @@ local function split_segments(path)
         table.insert(segs, string.sub(path, start_i, i - 1))
     end
     return segs
+end
+
+local function leaf_segment(path)
+    local segs = split_segments(path)
+    if #segs == 0 then
+        return ""
+    end
+    return segs[#segs]
 end
 
 local function folder_display_name(path)
@@ -238,6 +249,18 @@ end
 local function is_image_file(name)
     local lo = string.lower(name)
     return ends_with(lo, ".png") or ends_with(lo, ".bmp") or ends_with(lo, ".jpg")
+end
+
+local function is_previewable_media(ent)
+    if ent == nil or ent.is_dir then
+        return false
+    end
+    local lo = string.lower(ent.name or "")
+    return ent.is_app
+        or ends_with(lo, ".app")
+        or ends_with(lo, ".gvec")
+        or ends_with(lo, ".gvecb")
+        or ends_with(lo, ".png")
 end
 
 local function entry_icon(ent)
@@ -374,7 +397,7 @@ local function sort_entries(list)
     end
 end
 
-local function filter_and_sort(raw, query, path)
+local function filter_and_sort(raw, query, path, force_include_name)
     local out = {}
     if raw == nil then
         return out
@@ -384,7 +407,7 @@ local function filter_and_sort(raw, query, path)
         local ent = raw[i]
         local name = ent.name or ""
         local hidden = (string.len(name) > 0 and string.sub(name, 1, 1) == ".")
-        local allow_hidden = show_hidden or (path == "/.trash")
+        local allow_hidden = show_hidden or (path == "/.trash") or (force_include_name ~= nil and name == force_include_name)
         if (not hidden) or allow_hidden then
             if q == "" or string.find(string.lower(name), q) ~= nil then
                 table.insert(out, ent)
@@ -413,77 +436,98 @@ local function parse_index_from_id(node_id, prefix)
     return idx
 end
 
+local function view_mode_to_index(mode)
+    if mode == "list" then
+        return 1
+    elseif mode == "miller" then
+        return 2
+    end
+    return 0
+end
+
+local function unique_dest_name(dir_path, desired_name)
+    local raw = ui_list_dir(dir_path)
+    if raw == nil then
+        return desired_name
+    end
+    local existing = {}
+    for i = 1, #raw do
+        existing[raw[i].name] = true
+    end
+    if not existing[desired_name] then
+        return desired_name
+    end
+    local stem, ext = split_ext(desired_name)
+    local n = 2
+    local candidate = stem .. " (" .. tostring(n) .. ")" .. ext
+    while existing[candidate] do
+        n = n + 1
+        candidate = stem .. " (" .. tostring(n) .. ")" .. ext
+    end
+    return candidate
+end
+
 -- ============================================================================
--- Storage Usage, Chrome, Breadcrumbs, Tabs & Status Bar Updaters
+-- Storage Usage, Chrome, LocationBar, Tabs & Status Bar Updaters
 -- ============================================================================
 
 local function refresh_volume_info()
-    local info = fs_volume_info()
     local total_bytes = 0
-    local total_files = 0
-    local total_dirs = 0
-    local block_bytes = 4096
+    local visited = 0
+    local max_dirs = 32
+    local queue = { { path = "/", depth = 0 } }
+    local head = 1
 
-    if info ~= nil then
-        total_bytes = info.used_bytes or 0
-        total_files = info.files or 0
-        total_dirs = info.dirs or 0
-        if info.block_bytes ~= nil and info.block_bytes > 0 then
-            block_bytes = info.block_bytes
-        end
-    end
+    while head <= #queue and visited < max_dirs do
+        local cur = queue[head]
+        head = head + 1
+        visited = visited + 1
 
-    -- Include `/apps` and `/settings` contents so the storage meter reflects installed bundles too
-    local extra_dirs = { "/apps", "/settings" }
-    for d = 1, #extra_dirs do
-        local sub = ui_list_dir(extra_dirs[d])
-        if sub ~= nil then
-            for i = 1, #sub do
-                if not sub[i].is_dir then
-                    total_bytes = total_bytes + (sub[i].size or 0)
-                    total_files = total_files + 1
+        local entries = ui_list_dir(cur.path)
+        if entries ~= nil then
+            for i = 1, #entries do
+                local ent = entries[i]
+                if ent.is_dir then
+                    if cur.depth < 3 and #queue < max_dirs then
+                        table.insert(queue, {
+                            path = join_path(cur.path, ent.name),
+                            depth = cur.depth + 1,
+                        })
+                    end
+                else
+                    total_bytes = total_bytes + (ent.size or 0)
                 end
             end
         end
     end
 
+    if total_bytes == 0 then
+        local info = fs_volume_info()
+        if info ~= nil and info.used_bytes ~= nil then
+            total_bytes = info.used_bytes
+        end
+    end
+
     local permille = math.floor((total_bytes * 1000) / VOLUME_CAPACITY_BYTES)
-    if total_bytes > 0 and permille < 25 then
-        permille = 25
+    if total_bytes > 0 and permille < 10 then
+        permille = 10
     end
     if permille > 1000 then
         permille = 1000
     end
 
-    local used_blocks = math.floor((total_bytes + block_bytes - 1) / block_bytes)
     ui_set_value("disk-usage-bar", permille)
-    ui_set_text("disk-usage-label", format_size(total_bytes) .. " used (" .. tostring(used_blocks) .. " blocks)")
+    ui_set_text("disk-usage-label", format_size(total_bytes) .. " / 16 MiB used")
 end
 
 local function update_nav_buttons()
     local tab = active_tab()
     ui_set_disabled("btn-back", tab.hist_idx <= 1)
     ui_set_disabled("btn-forward", tab.hist_idx >= #tab.history)
-    ui_set_disabled("btn-up", tab.path == "/")
 end
 
 local function update_view_switcher()
-    local mode = active_tab().view_mode
-    if mode == "grid" then
-        ui_add_class("btn-view-grid", "mode-active")
-    else
-        ui_remove_class("btn-view-grid", "mode-active")
-    end
-    if mode == "list" then
-        ui_add_class("btn-view-list", "mode-active")
-    else
-        ui_remove_class("btn-view-list", "mode-active")
-    end
-    if mode == "miller" then
-        ui_add_class("btn-view-miller", "mode-active")
-    else
-        ui_remove_class("btn-view-miller", "mode-active")
-    end
+    ui_set_value("view-switcher", view_mode_to_index(active_tab().view_mode))
 end
 
 local function update_sort_headers()
@@ -547,6 +591,10 @@ local function rebuild_breadcrumbs()
             text = "›",
         })
 
+        local label_txt = seg
+        if built == "/.trash" then
+            label_txt = "Trash"
+        end
         local cls = "flat crumb-btn"
         if i == #segs then
             cls = "flat crumb-btn crumb-current"
@@ -555,23 +603,43 @@ local function rebuild_breadcrumbs()
             tag = "button",
             id = "crumb-" .. tostring(cidx),
             class = cls,
-            text = seg,
+            text = label_txt,
             on_click = "on_crumb_click",
         })
     end
 end
 
-local function set_path_edit_mode(editing)
-    path_edit_open = editing
-    if editing then
+local function set_location_mode(mode, focus_input)
+    location_mode = mode
+    if mode == "edit" then
         path_edit_text = active_tab().path
         ui_set_value("path-input", path_edit_text)
         ui_add_class("breadcrumb-bar", "hidden")
+        ui_add_class("search-input", "hidden")
         ui_remove_class("path-input", "hidden")
-    else
+        ui_remove_class("btn-search", "tool-active")
+        if focus_input ~= false then
+            ui_focus("path-input")
+        end
+    elseif mode == "search" then
+        ui_set_value("search-input", active_tab().search)
+        ui_add_class("breadcrumb-bar", "hidden")
         ui_add_class("path-input", "hidden")
+        ui_remove_class("search-input", "hidden")
+        ui_add_class("btn-search", "tool-active")
+        if focus_input ~= false then
+            ui_focus("search-input")
+        end
+    else
+        location_mode = "crumbs"
+        ui_add_class("path-input", "hidden")
+        ui_add_class("search-input", "hidden")
         ui_remove_class("breadcrumb-bar", "hidden")
+        ui_remove_class("btn-search", "tool-active")
         rebuild_breadcrumbs()
+        if focus_input == false then
+            ui_focus(nil)
+        end
     end
 end
 
@@ -639,13 +707,66 @@ local function update_status_bar()
 end
 
 -- ============================================================================
--- Dynamic View Renderers (Icon Grid, List View, Miller Columns)
+-- Dynamic View Renderers (Icon Grid, List View, 3-Column Miller View)
 -- ============================================================================
+
+local function render_miller_parent_column()
+    local tab = active_tab()
+    ui_clear("miller-parent-list")
+    miller_parent_entries = {}
+    miller_parent_dir_path = ""
+
+    if tab.path == "/" then
+        ui_add_class("miller-parent-col", "hidden")
+        return
+    end
+
+    ui_remove_class("miller-parent-col", "hidden")
+    local pdir = parent_path(tab.path)
+    local cur_leaf = leaf_segment(tab.path)
+    miller_parent_dir_path = pdir
+    ui_set_text("miller-parent-title", folder_display_name(pdir))
+
+    local raw = ui_list_dir(pdir)
+    local entries = filter_and_sort(raw, "", pdir, cur_leaf)
+    miller_parent_entries = entries
+
+    for i = 1, #entries do
+        local pe = entries[i]
+        local row_nid = ui_add("miller-parent-list", {
+            tag = "box",
+            id = "mparent-" .. tostring(i),
+            checked = (pe.name == cur_leaf),
+            on_click = "on_miller_parent_click",
+            on_double_click = "on_miller_parent_dblclick",
+        })
+        if row_nid ~= nil then
+            ui_add(row_nid, {
+                tag = "icon",
+                icon = entry_icon(pe),
+                size = 18,
+            })
+            ui_add(row_nid, {
+                tag = "label",
+                class = "miller-row-name",
+                text = pe.name,
+            })
+            if pe.is_dir then
+                ui_add(row_nid, {
+                    tag = "icon",
+                    icon = "pan-end-symbolic",
+                    size = 12,
+                })
+            end
+        end
+    end
+end
 
 local function update_miller_right_pane()
     local tab = active_tab()
     local sel = tab.selected_idx
     ui_clear("miller-right-list")
+    ui_scroll_to("miller-right-scroll", 0)
     miller_right_entries = {}
     miller_right_dir_path = ""
 
@@ -707,23 +828,50 @@ local function update_miller_right_pane()
             end
         end
     else
-        -- File / .app Preview & Metadata Inspector
+        -- File / .app 64pt Preview & Metadata Inspector
         local kind = entry_kind(ent)
+        local lo = string.lower(ent.name)
         ui_set_text("miller-right-title", "Preview & Info")
         ui_add_class("miller-right-list", "hidden")
         ui_add_class("miller-right-empty", "hidden")
         ui_remove_class("miller-inspector", "hidden")
 
-        ui_set_icon("insp-icon", entry_icon(ent))
+        -- Attempt live GVEC / PNG / GRD1 .app icon.gvec preview via ui_load_media
+        local media_res = nil
+        if is_previewable_media(ent) and type(ui_load_media) == "function" then
+            media_res = ui_load_media("inspector-media", full_path)
+        end
+
+        if media_res ~= nil and media_res.ok then
+            ui_remove_class("inspector-media", "hidden")
+            ui_add_class("insp-icon", "hidden")
+        else
+            ui_add_class("inspector-media", "hidden")
+            ui_remove_class("insp-icon", "hidden")
+            ui_set_icon("insp-icon", entry_icon(ent))
+        end
+
         ui_set_text("insp-name", ent.name)
         ui_set_text("insp-kind", kind)
         ui_set_text("insp-size", format_exact_bytes(ent.size or 0))
         ui_set_text("insp-path", full_path)
 
-        if ent.is_app or ends_with(string.lower(ent.name), ".app") then
+        if ent.is_app or ends_with(lo, ".app") then
             ui_set_text("insp-type-detail", "Isolated GRD1 App Bundle")
             ui_set_text("btn-insp-open", "Launch")
             ui_add_class("btn-insp-code", "hidden")
+        elseif media_res ~= nil and media_res.ok and media_res.kind == "png" and media_res.width and media_res.height then
+            ui_set_text("insp-type-detail", "PNG (" .. tostring(media_res.width) .. " × " .. tostring(media_res.height) .. ")")
+            ui_set_text("btn-insp-open", "Open")
+            ui_add_class("btn-insp-code", "hidden")
+        elseif media_res ~= nil and media_res.ok and media_res.kind == "gvec" and media_res.width and media_res.height then
+            ui_set_text("insp-type-detail", "GVEC v1 (" .. tostring(media_res.width) .. " × " .. tostring(media_res.height) .. ")")
+            ui_set_text("btn-insp-open", "Open")
+            if is_text_or_code_file(ent.name) then
+                ui_remove_class("btn-insp-code", "hidden")
+            else
+                ui_add_class("btn-insp-code", "hidden")
+            end
         elseif is_text_or_code_file(ent.name) then
             ui_set_text("insp-type-detail", kind .. " (UTF-8)")
             ui_set_text("btn-insp-open", "Open")
@@ -733,7 +881,24 @@ local function update_miller_right_pane()
             ui_set_text("btn-insp-open", "Open")
             ui_add_class("btn-insp-code", "hidden")
         end
+
+        if tab.path == "/.trash" then
+            ui_set_text("btn-insp-delete", "Delete")
+            ui_set_icon("btn-insp-delete", "edit-delete-symbolic")
+        else
+            ui_set_text("btn-insp-delete", "Trash")
+            ui_set_icon("btn-insp-delete", "user-trash-symbolic")
+        end
     end
+end
+
+local function empty_copy_for_tab(tab)
+    if tab.search ~= "" then
+        return "No Matching Files", "No items match \"" .. tab.search .. "\"."
+    elseif tab.path == "/.trash" then
+        return "Trash is Empty", "Files moved to Trash will appear here."
+    end
+    return "This Folder is Empty", "Right-click or press Ctrl+Shift+N to create a folder."
 end
 
 local function render_active_view()
@@ -744,6 +909,7 @@ local function render_active_view()
     -- Keep inactive views empty so Milotic's node arena stays lean for large directories
     ui_clear("icon-grid")
     ui_clear("file-list")
+    ui_clear("miller-parent-list")
     ui_clear("miller-left-list")
     ui_clear("miller-right-list")
     grid_label_nids = {}
@@ -752,13 +918,9 @@ local function render_active_view()
         ui_set_active("view-stack", "view-grid-pane")
         if count == 0 then
             ui_remove_class("grid-empty", "hidden")
-            if tab.search ~= "" then
-                ui_set_text("grid-empty-title", "No Matching Files")
-                ui_set_text("grid-empty-sub", "No items match \"" .. tab.search .. "\".")
-            else
-                ui_set_text("grid-empty-title", "This Folder is Empty")
-                ui_set_text("grid-empty-sub", "Right-click or press Ctrl+Shift+N to create a folder.")
-            end
+            local etitle, esub = empty_copy_for_tab(tab)
+            ui_set_text("grid-empty-title", etitle)
+            ui_set_text("grid-empty-sub", esub)
         else
             ui_add_class("grid-empty", "hidden")
             for i = 1, count do
@@ -800,13 +962,9 @@ local function render_active_view()
         update_sort_headers()
         if count == 0 then
             ui_remove_class("list-empty", "hidden")
-            if tab.search ~= "" then
-                ui_set_text("list-empty-title", "No Matching Files")
-                ui_set_text("list-empty-sub", "No items match \"" .. tab.search .. "\".")
-            else
-                ui_set_text("list-empty-title", "This Folder is Empty")
-                ui_set_text("list-empty-sub", "Right-click or press Ctrl+Shift+N to create a folder.")
-            end
+            local etitle, esub = empty_copy_for_tab(tab)
+            ui_set_text("list-empty-title", etitle)
+            ui_set_text("list-empty-sub", esub)
         else
             ui_add_class("list-empty", "hidden")
             for i = 1, count do
@@ -818,6 +976,7 @@ local function render_active_view()
                 local row_nid = ui_add("file-list", {
                     tag = "box",
                     id = "litem-" .. tostring(i),
+                    class = "file-row",
                     checked = (i == tab.selected_idx),
                     on_click = "on_list_click",
                     on_double_click = "on_item_dblclick",
@@ -849,12 +1008,16 @@ local function render_active_view()
         end
 
     else
-        -- Miller Columns View
+        -- 3-Column Miller View (Parent | Current | Child Folder or 64pt Inspector)
         ui_set_active("view-stack", "view-miller-pane")
+        render_miller_parent_column()
+        ui_set_text("miller-current-title", folder_display_name(tab.path))
         if count == 0 then
             ui_remove_class("miller-empty", "hidden")
             if tab.search ~= "" then
                 ui_set_text("miller-empty-title", "No matches")
+            elseif tab.path == "/.trash" then
+                ui_set_text("miller-empty-title", "Trash is empty")
             else
                 ui_set_text("miller-empty-title", "Empty folder")
             end
@@ -942,11 +1105,17 @@ end
 -- Directory Navigation & Tab Management
 -- ============================================================================
 
-local function load_directory(path, push_history)
+local function load_directory(path, push_history, select_name)
     local tab = active_tab()
+    local prev_path = tab.path
     local target = normalize_path(path)
     tab.path = target
     tab.selected_idx = 0
+
+    if target ~= prev_path then
+        tab.search = ""
+        ui_set_value("search-input", "")
+    end
 
     if push_history then
         while #tab.history > tab.hist_idx do
@@ -958,8 +1127,10 @@ local function load_directory(path, push_history)
         end
     end
 
-    if path_edit_open then
-        set_path_edit_mode(false)
+    if tab.search ~= "" then
+        set_location_mode("search", false)
+    elseif location_mode ~= "crumbs" then
+        set_location_mode("crumbs", false)
     else
         rebuild_breadcrumbs()
     end
@@ -970,8 +1141,22 @@ local function load_directory(path, push_history)
     update_places_highlight(target)
     rebuild_tabs()
 
+    ui_scroll_to("grid-scroll", 0)
+    ui_scroll_to("list-scroll", 0)
+    ui_scroll_to("miller-parent-scroll", 0)
+    ui_scroll_to("miller-left-scroll", 0)
+    ui_scroll_to("miller-right-scroll", 0)
+
     local raw = ui_list_dir(target)
     visible_entries = filter_and_sort(raw, tab.search, target)
+    if select_name ~= nil then
+        for i = 1, #visible_entries do
+            if visible_entries[i].name == select_name then
+                tab.selected_idx = i
+                break
+            end
+        end
+    end
     render_active_view()
 end
 
@@ -992,6 +1177,7 @@ local function create_tab(start_path)
     })
     active_tab_idx = #tabs
     ui_set_value("search-input", "")
+    set_location_mode("crumbs", false)
     load_directory(target, false)
 end
 
@@ -1002,6 +1188,11 @@ local function switch_to_tab(idx)
     active_tab_idx = idx
     local tab = active_tab()
     ui_set_value("search-input", tab.search)
+    if tab.search ~= "" then
+        set_location_mode("search", false)
+    else
+        set_location_mode("crumbs", false)
+    end
     load_directory(tab.path, false)
 end
 
@@ -1022,7 +1213,7 @@ local function close_tab(idx)
 end
 
 -- ============================================================================
--- File Actions, Inline Prompts, Context Menus & Atomic GFS Mutations
+-- File Actions, Inline Prompts, Trash Workflow & Context Menus
 -- ============================================================================
 
 local function open_entry(ent, base_dir)
@@ -1057,6 +1248,7 @@ local function open_prompt(mode, label, initial, btn_text, icon_name)
     ui_set_text("btn-prompt-ok", btn_text)
     ui_set_value("prompt-input", prompt_text)
     ui_remove_class("prompt-bar", "hidden")
+    ui_focus("prompt-input")
 end
 
 local function close_prompt()
@@ -1065,6 +1257,7 @@ local function close_prompt()
     prompt_target_path = ""
     prompt_target_name = ""
     ui_add_class("prompt-bar", "hidden")
+    ui_focus(nil)
 end
 
 local function start_new_folder()
@@ -1108,7 +1301,7 @@ local function duplicate_selected()
     local dst_path = join_path(tab.path, candidate)
     local ok = fs_copy(src_path, dst_path)
     if ok then
-        load_directory(tab.path, false)
+        load_directory(tab.path, false, candidate)
         refresh_volume_info()
         ui_show_toast("Duplicated as " .. candidate)
     else
@@ -1116,7 +1309,15 @@ local function duplicate_selected()
     end
 end
 
-local function request_delete_selected()
+local function ensure_dir_exists(dir_path)
+    local entries = ui_list_dir(dir_path)
+    if entries ~= nil then
+        return true
+    end
+    return fs_mkdir(dir_path)
+end
+
+local function request_delete_selected(force_permanent)
     local tab = active_tab()
     local ent = visible_entries[tab.selected_idx]
     if ent == nil then
@@ -1124,19 +1325,65 @@ local function request_delete_selected()
     end
     pending_delete_name = ent.name
     pending_delete_path = join_path(tab.path, ent.name)
-    local noun = "file"
+
+    -- Regular files outside /.trash can be safely moved to /.trash via atomic copy + delete
+    local can_trash = (not force_permanent) and (not ent.is_dir) and (tab.path ~= "/.trash")
+    if can_trash then
+        pending_delete_mode = "trash"
+        ui_show_dialog({
+            title = "Move \"" .. ent.name .. "\" to Trash?",
+            body = "You can restore \"" .. ent.name .. "\" later from Trash, or permanently delete it there.",
+            icon = "user-trash-symbolic",
+            cancel_label = "Cancel",
+            confirm_label = "Move to Trash",
+            destructive = false,
+            on_confirm = "on_confirm_delete",
+        })
+        return
+    end
+
+    pending_delete_mode = "permanent"
+    local body = "This will permanently remove \"" .. ent.name .. "\" from Groudon HD. This action cannot be undone."
     if ent.is_dir then
-        noun = "folder"
+        body = "Folders are removed permanently and cannot be moved to Trash. Permanently delete \"" .. ent.name .. "\"?"
     end
     ui_show_dialog({
         title = "Delete \"" .. ent.name .. "\"?",
-        body = "This will permanently remove the " .. noun .. " at " .. pending_delete_path .. " from Groudon HD.",
+        body = body,
         icon = "dialog-warning-symbolic",
         cancel_label = "Cancel",
         confirm_label = "Delete",
         destructive = true,
         on_confirm = "on_confirm_delete",
     })
+end
+
+local function restore_from_trash_selected()
+    local tab = active_tab()
+    local ent = visible_entries[tab.selected_idx]
+    if ent == nil or ent.is_dir or tab.path ~= "/.trash" then
+        return
+    end
+    local restore_dir = "/home"
+    if not ensure_dir_exists(restore_dir) then
+        restore_dir = "/"
+    end
+    local src_path = join_path("/.trash", ent.name)
+    local dst_name = unique_dest_name(restore_dir, ent.name)
+    local dst_path = join_path(restore_dir, dst_name)
+    local ok_cp = fs_copy(src_path, dst_path)
+    if ok_cp then
+        local ok_del = fs_delete(src_path)
+        if ok_del then
+            load_directory("/.trash", false)
+            refresh_volume_info()
+            ui_show_toast("Restored \"" .. dst_name .. "\" to " .. restore_dir)
+            return
+        else
+            fs_delete(dst_path)
+        end
+    end
+    ui_show_toast("Could not restore \"" .. ent.name .. "\"")
 end
 
 local function show_properties_selected()
@@ -1197,6 +1444,15 @@ local function set_sort(col)
     render_active_view()
 end
 
+local function set_view_mode(mode)
+    local tab = active_tab()
+    if tab.view_mode ~= mode then
+        tab.view_mode = mode
+        update_view_switcher()
+        render_active_view()
+    end
+end
+
 local function toggle_hidden_files()
     show_hidden = not show_hidden
     load_directory(active_tab().path, false)
@@ -1240,30 +1496,13 @@ function on_nav_up()
     end
 end
 
-function on_view_grid()
-    local tab = active_tab()
-    if tab.view_mode ~= "grid" then
-        tab.view_mode = "grid"
-        update_view_switcher()
-        render_active_view()
-    end
-end
-
-function on_view_list()
-    local tab = active_tab()
-    if tab.view_mode ~= "list" then
-        tab.view_mode = "list"
-        update_view_switcher()
-        render_active_view()
-    end
-end
-
-function on_view_miller()
-    local tab = active_tab()
-    if tab.view_mode ~= "miller" then
-        tab.view_mode = "miller"
-        update_view_switcher()
-        render_active_view()
+function on_view_mode(idx)
+    if idx == 1 then
+        set_view_mode("list")
+    elseif idx == 2 then
+        set_view_mode("miller")
+    else
+        set_view_mode("grid")
     end
 end
 
@@ -1275,8 +1514,18 @@ function on_crumb_click(node_id)
     end
 end
 
+function on_open_path_edit()
+    if location_mode ~= "edit" then
+        set_location_mode("edit", true)
+    end
+end
+
 function on_toggle_path_edit()
-    set_path_edit_mode(not path_edit_open)
+    if location_mode == "edit" then
+        set_location_mode("crumbs", false)
+    else
+        set_location_mode("edit", true)
+    end
 end
 
 function on_path_input(text)
@@ -1285,8 +1534,23 @@ end
 
 function on_path_submit(text)
     local target = normalize_path(text or path_edit_text)
-    set_path_edit_mode(false)
+    set_location_mode("crumbs", false)
     load_directory(target, true)
+end
+
+function on_toggle_search()
+    if location_mode == "search" then
+        local tab = active_tab()
+        local had_query = (tab.search ~= "")
+        tab.search = ""
+        ui_set_value("search-input", "")
+        set_location_mode("crumbs", false)
+        if had_query then
+            load_directory(tab.path, false)
+        end
+    else
+        set_location_mode("search", true)
+    end
 end
 
 function on_search_input(text)
@@ -1321,17 +1585,18 @@ function on_open_app_menu()
     else
         type_lbl = "✓ Sort by Type"
     end
-    ui_show_menu(740, 42, {
-        { id = "new_folder", label = "New Folder…", icon = "folder-new-symbolic", accel = "Ctrl+Shift+N" },
-        { id = "new_tab",    label = "New Tab",     icon = "tab-new-symbolic",    accel = "Ctrl+T" },
+    -- Passing x=9999 lets Milotic's menu_finish clamp cleanly to the right window edge at any width
+    ui_show_menu(9999, 44, {
+        { id = "new_folder", label = "New Folder…",        icon = "folder-new-symbolic",         accel = "Ctrl+Shift+N" },
+        { id = "new_tab",    label = "New Tab",            icon = "tab-new-symbolic",            accel = "Ctrl+T" },
         { separator = true },
-        { id = "hidden",     label = hidden_lbl,    accel = "Ctrl+H" },
+        { id = "hidden",     label = hidden_lbl,                                                 accel = "Ctrl+H" },
         { separator = true },
         { id = "sort_name",  label = name_lbl },
         { id = "sort_size",  label = size_lbl },
         { id = "sort_type",  label = type_lbl },
         { separator = true },
-        { id = "refresh",    label = "Refresh",     icon = "view-refresh-symbolic", accel = "F5" },
+        { id = "refresh",    label = "Refresh",            icon = "view-refresh-symbolic",       accel = "F5" },
         { id = "terminal",   label = "Open Terminal Here", icon = "utilities-terminal-symbolic" },
     }, "on_app_menu_action")
 end
@@ -1405,7 +1670,7 @@ function on_prompt_confirm()
         local dst = join_path(tab.path, name)
         local ok = fs_mkdir(dst)
         if ok then
-            load_directory(tab.path, false)
+            load_directory(tab.path, false, name)
             refresh_volume_info()
             ui_show_toast("Created folder \"" .. name .. "\"")
         else
@@ -1418,7 +1683,7 @@ function on_prompt_confirm()
         local dst = join_path(tab.path, name)
         local ok = fs_rename(old_path, dst)
         if ok then
-            load_directory(tab.path, false)
+            load_directory(tab.path, false, name)
             refresh_volume_info()
             ui_show_toast("Renamed to \"" .. name .. "\"")
         else
@@ -1459,6 +1724,33 @@ function on_list_click(sel_idx, node_id)
     end
     if idx >= 1 then
         select_item(idx)
+    end
+end
+
+function on_miller_parent_click(sel_idx, node_id)
+    local idx = parse_index_from_id(node_id, "mparent-")
+    if idx < 1 and type(sel_idx) == "number" then
+        idx = sel_idx + 1
+    end
+    local pe = miller_parent_entries[idx]
+    if pe == nil then
+        return
+    end
+    if pe.is_dir then
+        local target = join_path(miller_parent_dir_path, pe.name)
+        if target ~= active_tab().path then
+            load_directory(target, true)
+        end
+    else
+        load_directory(miller_parent_dir_path, true, pe.name)
+    end
+end
+
+function on_miller_parent_dblclick(node_id)
+    local idx = parse_index_from_id(node_id, "mparent-")
+    local pe = miller_parent_entries[idx]
+    if pe ~= nil then
+        open_entry(pe, miller_parent_dir_path)
     end
 end
 
@@ -1509,6 +1801,7 @@ function on_item_context(node_id, x, y)
         return
     end
     select_item(idx)
+    local tab = active_tab()
     local ent = visible_entries[idx]
 
     local open_lbl = "Open"
@@ -1522,14 +1815,22 @@ function on_item_context(node_id, x, y)
     if ent.is_dir then
         table.insert(items, { id = "open_tab", label = "Open in New Tab", icon = "tab-new-symbolic" })
     end
+    if tab.path == "/.trash" and not ent.is_dir then
+        table.insert(items, { id = "restore", label = "Restore to Home", icon = "edit-undo-symbolic" })
+    end
     table.insert(items, { id = "rename", label = "Rename…", icon = "document-edit-symbolic", accel = "F2" })
-    if not ent.is_dir then
+    if not ent.is_dir and tab.path ~= "/.trash" then
         table.insert(items, { id = "duplicate", label = "Duplicate", icon = "edit-copy-symbolic" })
     end
     table.insert(items, { id = "copy_path", label = "Copy Path", icon = "edit-copy-symbolic" })
     table.insert(items, { separator = true })
     table.insert(items, { id = "properties", label = "Properties…", icon = "document-properties-symbolic" })
-    table.insert(items, { id = "delete", label = "Delete…", icon = "edit-delete-symbolic", accel = "Del", destructive = true })
+    if (not ent.is_dir) and (tab.path ~= "/.trash") then
+        table.insert(items, { id = "trash", label = "Move to Trash…", icon = "user-trash-symbolic", accel = "Del" })
+        table.insert(items, { id = "delete_perm", label = "Delete Permanently…", icon = "edit-delete-symbolic", accel = "Shift+Del", destructive = true })
+    else
+        table.insert(items, { id = "delete_perm", label = "Delete…", icon = "edit-delete-symbolic", accel = "Del", destructive = true })
+    end
 
     ui_show_menu(x or 260, y or 160, items, "on_item_menu_action")
 end
@@ -1544,6 +1845,8 @@ function on_item_menu_action(action_id)
         open_entry(ent)
     elseif action_id == "open_tab" then
         create_tab(join_path(tab.path, ent.name))
+    elseif action_id == "restore" then
+        restore_from_trash_selected()
     elseif action_id == "rename" then
         start_rename_selected()
     elseif action_id == "duplicate" then
@@ -1552,8 +1855,10 @@ function on_item_menu_action(action_id)
         copy_path_selected()
     elseif action_id == "properties" then
         show_properties_selected()
-    elseif action_id == "delete" then
-        request_delete_selected()
+    elseif action_id == "trash" then
+        request_delete_selected(false)
+    elseif action_id == "delete_perm" then
+        request_delete_selected(true)
     end
 end
 
@@ -1593,7 +1898,7 @@ function on_insp_open_code()
 end
 
 function on_insp_delete()
-    request_delete_selected()
+    request_delete_selected(false)
 end
 
 -- Modal Dialog confirmations
@@ -1603,8 +1908,33 @@ function on_confirm_delete()
     end
     local path = pending_delete_path
     local name = pending_delete_name
+    local mode = pending_delete_mode
     pending_delete_path = ""
     pending_delete_name = ""
+    pending_delete_mode = "permanent"
+
+    if mode == "trash" then
+        if not ensure_dir_exists("/.trash") then
+            ui_show_toast("Could not access Trash folder")
+            return
+        end
+        local dst_name = unique_dest_name("/.trash", name)
+        local dst_path = join_path("/.trash", dst_name)
+        local ok_cp = fs_copy(path, dst_path)
+        if ok_cp then
+            local ok_del = fs_delete(path)
+            if ok_del then
+                load_directory(active_tab().path, false)
+                refresh_volume_info()
+                ui_show_toast("Moved \"" .. name .. "\" to Trash")
+                return
+            else
+                fs_delete(dst_path)
+            end
+        end
+        ui_show_toast("Could not move \"" .. name .. "\" to Trash")
+        return
+    end
 
     local ok = fs_delete(path)
     if ok then
@@ -1626,23 +1956,39 @@ end
 -- ============================================================================
 
 function on_key(key, mods)
-    local ctrl = has_mod(mods, 4)
     local shift = has_mod(mods, 1)
+    local ctrl = has_mod(mods, 4)
+    local alt = has_mod(mods, 8)
 
     if key == "escape" then
         if prompt_mode ~= nil then
             close_prompt()
             return
         end
-        if path_edit_open then
-            set_path_edit_mode(false)
+        if location_mode == "edit" then
+            set_location_mode("crumbs", false)
             return
         end
         local tab = active_tab()
-        if tab.search ~= "" then
+        if location_mode == "search" or tab.search ~= "" then
+            local had_query = (tab.search ~= "")
             tab.search = ""
             ui_set_value("search-input", "")
-            load_directory(tab.path, false)
+            set_location_mode("crumbs", false)
+            if had_query then
+                load_directory(tab.path, false)
+            end
+        end
+        return
+    end
+
+    if alt then
+        if key == "up" then
+            on_nav_up()
+        elseif key == "left" then
+            on_nav_back()
+        elseif key == "right" then
+            on_nav_forward()
         end
         return
     end
@@ -1660,27 +2006,27 @@ function on_key(key, mods)
                 switch_to_tab(nxt)
             end
         elseif key == "l" then
-            set_path_edit_mode(not path_edit_open)
-        elseif key == "f" then
-            local tab = active_tab()
-            if tab.search ~= "" then
-                tab.search = ""
-                ui_set_value("search-input", "")
-                load_directory(tab.path, false)
-                ui_show_toast("Search filter cleared")
+            if location_mode == "edit" then
+                set_location_mode("crumbs", false)
             else
-                ui_show_toast("Type in the Filter field to search this folder")
+                set_location_mode("edit", true)
+            end
+        elseif key == "f" then
+            if location_mode == "search" and active_tab().search == "" then
+                set_location_mode("crumbs", false)
+            else
+                set_location_mode("search", true)
             end
         elseif key == "h" then
             toggle_hidden_files()
         elseif key == "n" and shift then
             start_new_folder()
         elseif key == "1" then
-            on_view_grid()
+            set_view_mode("grid")
         elseif key == "2" then
-            on_view_list()
+            set_view_mode("list")
         elseif key == "3" then
-            on_view_miller()
+            set_view_mode("miller")
         end
         return
     end
@@ -1694,13 +2040,13 @@ function on_key(key, mods)
     elseif key == "backspace" then
         on_nav_up()
     elseif key == "delete" then
-        request_delete_selected()
+        request_delete_selected(shift)
     elseif key == "enter" then
         local ent = visible_entries[active_tab().selected_idx]
         if ent ~= nil then
             open_entry(ent)
         end
-    elseif key == "down" or key == "right" then
+    elseif key == "right" then
         local tab = active_tab()
         if #visible_entries > 0 then
             local nxt = tab.selected_idx + 1
@@ -1709,12 +2055,40 @@ function on_key(key, mods)
             end
             select_item(nxt)
         end
-    elseif key == "up" or key == "left" then
+    elseif key == "left" then
         local tab = active_tab()
         if #visible_entries > 0 then
             local prv = tab.selected_idx - 1
             if prv < 1 then
                 prv = #visible_entries
+            end
+            select_item(prv)
+        end
+    elseif key == "down" then
+        local tab = active_tab()
+        if #visible_entries > 0 then
+            local step = 1
+            if tab.view_mode == "grid" then
+                step = GRID_COLUMNS
+            end
+            local nxt = tab.selected_idx + step
+            if tab.selected_idx == 0 then
+                nxt = 1
+            elseif nxt > #visible_entries then
+                nxt = #visible_entries
+            end
+            select_item(nxt)
+        end
+    elseif key == "up" then
+        local tab = active_tab()
+        if #visible_entries > 0 then
+            local step = 1
+            if tab.view_mode == "grid" then
+                step = GRID_COLUMNS
+            end
+            local prv = tab.selected_idx - step
+            if prv < 1 then
+                prv = 1
             end
             select_item(prv)
         end

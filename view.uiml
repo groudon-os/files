@@ -1,25 +1,21 @@
 <window id="files-window" title="Files" width="960" height="600" min-width="680" min-height="420">
     <header-bar>
         <box slot="start" class="linked">
-            <button id="btn-back" class="tool-btn" icon="go-previous-symbolic" tooltip="Go Back" disabled="true" on-click="on_nav_back"/>
-            <button id="btn-forward" class="tool-btn" icon="go-next-symbolic" tooltip="Go Forward" disabled="true" on-click="on_nav_forward"/>
-            <button id="btn-up" class="tool-btn" icon="go-up-symbolic" tooltip="Parent Folder (Backspace)" disabled="true" on-click="on_nav_up"/>
+            <button id="btn-back" class="tool-btn" icon="go-previous-symbolic" tooltip="Go Back (Alt+Left)" disabled="true" on-click="on_nav_back"/>
+            <button id="btn-forward" class="tool-btn" icon="go-next-symbolic" tooltip="Go Forward (Alt+Right)" disabled="true" on-click="on_nav_forward"/>
         </box>
-        <box slot="start" class="linked view-switcher">
-            <button id="btn-view-grid" class="tool-btn mode-active" icon="view-grid-symbolic" tooltip="Icon Grid View" on-click="on_view_grid"/>
-            <button id="btn-view-list" class="tool-btn" icon="view-list-symbolic" tooltip="List View" on-click="on_view_list"/>
-            <button id="btn-view-miller" class="tool-btn" icon="view-dual-symbolic" tooltip="Miller Columns View" on-click="on_view_miller"/>
-        </box>
+        <mode-buttons id="view-switcher" slot="start" items="icon:view-grid-symbolic|icon:view-list-symbolic|icon:view-dual-symbolic" selected="0" tooltip="Switch View Mode (Ctrl+1/2/3)" on-change="on_view_mode"/>
 
-        <box slot="center" id="path-container" class="path-container">
-            <box id="breadcrumb-bar" class="path-bar">
+        <box slot="center" id="location-bar" class="location-bar">
+            <box id="breadcrumb-bar" class="path-bar" on-click="on_open_path_edit">
                 <box id="crumb-list" class="crumb-list"/>
                 <button id="btn-path-edit" class="flat path-edit-btn" icon="document-edit-symbolic" tooltip="Edit Location (Ctrl+L)" on-click="on_toggle_path_edit"/>
             </box>
-            <text-field id="path-input" class="path-input hidden" value="/" placeholder="Enter folder path..." on-input="on_path_input" on-submit="on_path_submit"/>
+            <text-field id="path-input" class="location-input hidden" value="/" placeholder="Enter folder path..." on-input="on_path_input" on-submit="on_path_submit"/>
+            <search-field id="search-input" class="location-search hidden" value="" placeholder="Search this folder..." on-input="on_search_input" on-submit="on_search_submit"/>
         </box>
 
-        <search-field id="search-input" slot="end" class="header-search" value="" placeholder="Filter..." on-input="on_search_input" on-submit="on_search_submit"/>
+        <button id="btn-search" slot="end" class="tool-btn flat" icon="edit-find-symbolic" tooltip="Search Folder (Ctrl+F)" on-click="on_toggle_search"/>
         <button id="btn-menu" slot="end" class="tool-btn flat" icon="open-menu-symbolic" tooltip="Folder Menu" on-click="on_open_app_menu"/>
     </header-bar>
 
@@ -40,35 +36,37 @@
 
             <split-pane id="main-split" position="196">
                 <box class="sidebar">
-                    <label class="sidebar-heading">BOOKMARKS</label>
-                    <list-box id="places-list">
-                        <box id="place-home" on-click="on_place_home">
-                            <icon name="user-home-symbolic" size="16"/>
-                            <label>Home</label>
-                        </box>
-                        <box id="place-apps" on-click="on_place_apps">
-                            <icon name="application-x-executable-symbolic" size="16"/>
-                            <label>Applications</label>
-                        </box>
-                        <box id="place-settings" on-click="on_place_settings">
-                            <icon name="preferences-system-symbolic" size="16"/>
-                            <label>Settings</label>
-                        </box>
-                        <box id="place-trash" on-click="on_place_trash">
-                            <icon name="user-trash-symbolic" size="16"/>
-                            <label>Trash</label>
-                        </box>
-                    </list-box>
+                    <box class="sidebar-top">
+                        <label class="sidebar-heading">BOOKMARKS</label>
+                        <list-box id="places-list">
+                            <box id="place-home" on-click="on_place_home">
+                                <icon name="user-home-symbolic" size="16"/>
+                                <label>Home</label>
+                            </box>
+                            <box id="place-apps" on-click="on_place_apps">
+                                <icon name="application-x-executable-symbolic" size="16"/>
+                                <label>Applications</label>
+                            </box>
+                            <box id="place-settings" on-click="on_place_settings">
+                                <icon name="preferences-system-symbolic" size="16"/>
+                                <label>Settings</label>
+                            </box>
+                            <box id="place-trash" on-click="on_place_trash">
+                                <icon name="user-trash-symbolic" size="16"/>
+                                <label>Trash</label>
+                            </box>
+                        </list-box>
 
-                    <box class="separator"/>
+                        <box class="separator"/>
 
-                    <label class="sidebar-heading">DEVICES</label>
-                    <list-box id="devices-list">
-                        <box id="place-root" checked="true" on-click="on_place_root">
-                            <icon name="drive-harddisk-symbolic" size="16"/>
-                            <label>Groudon HD</label>
-                        </box>
-                    </list-box>
+                        <label class="sidebar-heading">DEVICES</label>
+                        <list-box id="devices-list">
+                            <box id="place-root" checked="true" on-click="on_place_root">
+                                <icon name="drive-harddisk-symbolic" size="16"/>
+                                <label>Groudon HD</label>
+                            </box>
+                        </list-box>
+                    </box>
 
                     <box class="disk-usage-card">
                         <progress-bar id="disk-usage-bar" fraction="0.10"/>
@@ -85,7 +83,7 @@
                                     <label id="grid-empty-title" class="title-3 dim-label">This Folder is Empty</label>
                                     <label id="grid-empty-sub" class="caption">Right-click or press Ctrl+Shift+N to create a folder.</label>
                                 </box>
-                                <grid id="icon-grid" class="icon-grid" columns="4" gap="10"/>
+                                <grid id="icon-grid" class="icon-grid" columns="5" gap="8"/>
                             </scroll-view>
                         </box>
 
@@ -106,14 +104,28 @@
                         </box>
 
                         <box id="view-miller-pane" class="view-pane">
-                            <split-pane id="miller-split" position="260">
-                                <scroll-view id="miller-left-scroll" class="view miller-col-left" on-context-menu="on_bg_context_menu">
-                                    <box id="miller-empty" class="empty-box hidden">
-                                        <icon name="folder-symbolic" size="36"/>
-                                        <label id="miller-empty-title" class="dim-label">Empty Folder</label>
+                            <box class="miller-columns">
+                                <box id="miller-parent-col" class="miller-col-parent hidden">
+                                    <box class="miller-col-header">
+                                        <label id="miller-parent-title" class="caption miller-col-title">Groudon HD</label>
                                     </box>
-                                    <list-box id="miller-left-list" class="miller-list"/>
-                                </scroll-view>
+                                    <scroll-view id="miller-parent-scroll" class="view">
+                                        <list-box id="miller-parent-list" class="miller-list"/>
+                                    </scroll-view>
+                                </box>
+
+                                <box id="miller-current-col" class="miller-col-current">
+                                    <box class="miller-col-header">
+                                        <label id="miller-current-title" class="caption miller-col-title">Groudon HD</label>
+                                    </box>
+                                    <scroll-view id="miller-left-scroll" class="view" on-context-menu="on_bg_context_menu">
+                                        <box id="miller-empty" class="empty-box hidden">
+                                            <icon name="folder-symbolic" size="36"/>
+                                            <label id="miller-empty-title" class="dim-label">Empty Folder</label>
+                                        </box>
+                                        <list-box id="miller-left-list" class="miller-list"/>
+                                    </scroll-view>
+                                </box>
 
                                 <box id="miller-right-pane" class="miller-right-pane">
                                     <box id="miller-right-header" class="miller-col-header">
@@ -121,6 +133,7 @@
                                     </box>
                                     <scroll-view id="miller-right-scroll" class="view" on-context-menu="on_bg_context_menu">
                                         <box id="miller-inspector" class="inspector-box hidden">
+                                            <vector id="inspector-media" class="insp-media hidden" width="64" height="64"/>
                                             <icon id="insp-icon" name="text-x-generic" size="64"/>
                                             <label id="insp-name" class="title-3 insp-title"/>
                                             <label id="insp-kind" class="caption insp-kind"/>
@@ -150,7 +163,7 @@
                                         </box>
                                     </scroll-view>
                                 </box>
-                            </split-pane>
+                            </box>
                         </box>
                     </stack>
 
