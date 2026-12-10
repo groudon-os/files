@@ -424,6 +424,12 @@ header-bar {
 .grid-z192 { grid-columns: repeat(2, 1fr); gap: 36pt; }
 .grid-z256 { grid-columns: repeat(2, 1fr); gap: 40pt; }
 
+.grid-cols-2 { grid-columns: repeat(2, 1fr); }
+.grid-cols-3 { grid-columns: repeat(3, 1fr); }
+.grid-cols-4 { grid-columns: repeat(4, 1fr); }
+.grid-cols-5 { grid-columns: repeat(5, 1fr); }
+.grid-cols-6 { grid-columns: repeat(6, 1fr); }
+
 .grid-item {
     display: flex;
     direction: column;
@@ -1160,6 +1166,11 @@ header-bar {
     width: 150pt;
     shrink: 0;
     text-overflow: ellipsis;
+}
+
+.bulk-arrow {
+    opacity: 0.55;
+    shrink: 0;
 }
 
 .bulk-new {

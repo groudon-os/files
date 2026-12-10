@@ -41,6 +41,22 @@
                                 <icon name="user-home-symbolic" size="16"/>
                                 <label class="sidebar-row-label">Home</label>
                             </box>
+                            <box id="place-documents" on-click="on_place_documents" on-context-menu="on_place_context">
+                                <icon name="folder-documents-symbolic" size="16"/>
+                                <label class="sidebar-row-label">Documents</label>
+                            </box>
+                            <box id="place-downloads" on-click="on_place_downloads" on-context-menu="on_place_context">
+                                <icon name="folder-download-symbolic" size="16"/>
+                                <label class="sidebar-row-label">Downloads</label>
+                            </box>
+                            <box id="place-pictures" on-click="on_place_pictures" on-context-menu="on_place_context">
+                                <icon name="folder-pictures-symbolic" size="16"/>
+                                <label class="sidebar-row-label">Pictures</label>
+                            </box>
+                            <box id="place-projects" on-click="on_place_projects" on-context-menu="on_place_context">
+                                <icon name="folder-symbolic" size="16"/>
+                                <label class="sidebar-row-label">Projects</label>
+                            </box>
                             <box id="place-apps" on-click="on_place_apps" on-context-menu="on_place_context">
                                 <icon name="application-x-executable-symbolic" size="16"/>
                                 <label class="sidebar-row-label">Applications</label>
@@ -109,7 +125,7 @@
                                         <label id="grid-empty-sub" class="caption empty-sub">Right-click or press Ctrl+Shift+N to create a folder.</label>
                                         <button id="btn-grid-show-hidden" class="compact-btn hidden" on-click="on_toggle_folder_hidden">Show</button>
                                     </box>
-                                    <grid id="icon-grid" class="icon-grid grid-z64" columns="5" gap="17"/>
+                                    <grid id="icon-grid" class="icon-grid grid-z64 grid-cols-5" columns="5" gap="17"/>
                                 </scroll-view>
                             </box>
 

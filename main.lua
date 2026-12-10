@@ -8,12 +8,12 @@ local C = {
     MAX_UNDO = 10,
     VOLUME_CAP = 16777216, -- 16 MiB GFS volume
     GRID_ZOOMS = {
-        { size = 48,  pct = 75,  cols = 6, cls = "grid-z48"  },
-        { size = 64,  pct = 100, cols = 5, cls = "grid-z64"  },
-        { size = 96,  pct = 150, cols = 4, cls = "grid-z96"  },
-        { size = 128, pct = 200, cols = 3, cls = "grid-z128" },
-        { size = 192, pct = 300, cols = 2, cls = "grid-z192" },
-        { size = 256, pct = 400, cols = 2, cls = "grid-z256" },
+        { size = 48,  pct = 75,  cols = 6, gap = 14, cls = "grid-z48"  },
+        { size = 64,  pct = 100, cols = 5, gap = 17, cls = "grid-z64"  },
+        { size = 96,  pct = 150, cols = 4, gap = 24, cls = "grid-z96"  },
+        { size = 128, pct = 200, cols = 3, gap = 28, cls = "grid-z128" },
+        { size = 192, pct = 300, cols = 2, gap = 36, cls = "grid-z192" },
+        { size = 256, pct = 400, cols = 2, gap = 40, cls = "grid-z256" },
     },
     LIST_ZOOMS = {
         { size = 16, pct = 50,  cls = "list-z16" },
@@ -68,6 +68,8 @@ local S = {
     grid_zoom = 2,              -- 64pt (100%)
     list_zoom = 3,              -- 32pt (100%)
     miller_zoom = 3,            -- 32pt (100%)
+    win_width = 1000,           -- tracked viewport width for responsive icon grid
+    grid_cols = 5,              -- active responsive column count
 
     -- Tabs, closed-tabs stack, bookmarks, tags & trash origin map
     tabs = {
@@ -819,6 +821,10 @@ end
 
 function F.update_places(path)
     ui_set_checked("place-home", path == "/Home")
+    ui_set_checked("place-documents", path == "/Home/Documents")
+    ui_set_checked("place-downloads", path == "/Home/Downloads")
+    ui_set_checked("place-pictures", path == "/Home/Pictures")
+    ui_set_checked("place-projects", path == "/Home/Projects")
     ui_set_checked("place-apps", path == "/Applications")
     ui_set_checked("place-settings", path == "/Settings")
     ui_set_checked("place-trash", path == "/Trash")
@@ -830,7 +836,7 @@ end
 
 function F.add_bookmark(path)
     local target = F.norm_path(path)
-    if target == "/" or target == "/Home" or target == "/Applications" or target == "/Settings" or target == "/Trash" then
+    if target == "/" or target == "/Home" or target == "/Home/Documents" or target == "/Home/Downloads" or target == "/Home/Pictures" or target == "/Home/Projects" or target == "/Applications" or target == "/Settings" or target == "/Trash" then
         ui_show_toast("Already pinned in sidebar")
         return
     end
@@ -1116,15 +1122,39 @@ function F.update_status_pill()
     ui_remove_class("floating-status-pill", "hidden")
 end
 
+function F.compute_grid_cols()
+    local z = C.GRID_ZOOMS[S.grid_zoom] or C.GRID_ZOOMS[2]
+    local avail = math.max(260, (S.win_width or 1000) - 191 - 24)
+    local cell_w = math.max(96, z.size + 42)
+    local gap = z.gap or 17
+    local fit = math.floor((avail + gap) / (cell_w + gap))
+    local cols = math.max(2, math.min(z.cols, fit))
+    if cols > 6 then cols = 6 end
+    return cols
+end
+
 function F.apply_zoom_classes()
     for i = 1, #C.GRID_ZOOMS do ui_remove_class("icon-grid", C.GRID_ZOOMS[i].cls) end
     ui_add_class("icon-grid", C.GRID_ZOOMS[S.grid_zoom].cls)
+    for c = 2, 6 do ui_remove_class("icon-grid", "grid-cols-" .. tostring(c)) end
+    S.grid_cols = F.compute_grid_cols()
+    ui_add_class("icon-grid", "grid-cols-" .. tostring(S.grid_cols))
     for i = 1, #C.LIST_ZOOMS do ui_remove_class("file-list", C.LIST_ZOOMS[i].cls) end
     ui_add_class("file-list", C.LIST_ZOOMS[S.list_zoom].cls)
     local ml = { "miller-parent-list", "miller-left-list", "miller-right-list" }
     for m = 1, #ml do
         for i = 1, #C.MILLER_ZOOMS do ui_remove_class(ml[m], C.MILLER_ZOOMS[i].cls) end
         ui_add_class(ml[m], C.MILLER_ZOOMS[S.miller_zoom].cls)
+    end
+end
+
+function on_resize(w, h)
+    if w ~= nil and w > 0 then
+        S.win_width = w
+        local next_cols = F.compute_grid_cols()
+        if next_cols ~= S.grid_cols then
+            F.apply_zoom_classes()
+        end
     end
 end
 
@@ -2070,7 +2100,8 @@ function F.update_bulk_preview()
             local rn = ui_add("bulk-preview-list", { tag = "box", class = "bulk-preview-row" })
             if rn ~= nil then
                 ui_add(rn, { tag = "label", class = "caption bulk-old", text = it.name })
-                ui_add(rn, { tag = "label", class = "bulk-new", text = "→ " .. nn })
+                ui_add(rn, { tag = "icon", icon = "pan-end-symbolic", size = 12, class = "bulk-arrow" })
+                ui_add(rn, { tag = "label", class = "bulk-new", text = nn })
                 ui_add(rn, { tag = "label", class = bcls, text = st })
             end
         end
@@ -2585,14 +2616,26 @@ function on_toggle_devices_section()
     else ui_add_class("devices-group", "hidden"); ui_set_icon("chev-devices", "pan-end-symbolic") end
 end
 
-function on_place_home()     F.load_dir("/Home", true)         end
-function on_place_apps()     F.load_dir("/Applications", true) end
-function on_place_settings() F.load_dir("/Settings", true)     end
-function on_place_trash()    F.load_dir("/Trash", true)        end
-function on_place_root()     F.load_dir("/", true)             end
+function on_place_home()      F.load_dir("/Home", true)           end
+function on_place_documents() F.load_dir("/Home/Documents", true) end
+function on_place_downloads() F.load_dir("/Home/Downloads", true) end
+function on_place_pictures()  F.load_dir("/Home/Pictures", true)  end
+function on_place_projects()  F.load_dir("/Home/Projects", true)  end
+function on_place_apps()      F.load_dir("/Applications", true)   end
+function on_place_settings()  F.load_dir("/Settings", true)       end
+function on_place_trash()     F.load_dir("/Trash", true)          end
+function on_place_root()      F.load_dir("/", true)               end
 
 function on_place_context(nid, x, y)
-    local map = { ["place-home"] = "/Home", ["place-apps"] = "/Applications", ["place-settings"] = "/Settings" }
+    local map = {
+        ["place-home"] = "/Home",
+        ["place-documents"] = "/Home/Documents",
+        ["place-downloads"] = "/Home/Downloads",
+        ["place-pictures"] = "/Home/Pictures",
+        ["place-projects"] = "/Home/Projects",
+        ["place-apps"] = "/Applications",
+        ["place-settings"] = "/Settings",
+    }
     S.ctx_place = map[nid] or ""
     if S.ctx_place == "" then return end
     ui_show_menu(x or 140, y or 120, {
@@ -2875,7 +2918,7 @@ function on_item_menu_action(aid)
         local menu = {}
         for i = 1, #C.COLOR_TAGS do
             local ct = C.COLOR_TAGS[i]
-            table.insert(menu, { id = ct.id, label = (cur == ct.id) and ("✓ " .. ct.label) or ct.label, icon = "tag-symbolic" })
+            table.insert(menu, { id = ct.id, label = ct.label, icon = (cur == ct.id) and "object-select-symbolic" or "tag-symbolic" })
         end
         ui_show_menu(340, 220, menu, "on_apply_color_tag")
     elseif aid == "bookmark" then F.add_bookmark(F.join(t.path, ent.name))
@@ -3186,11 +3229,11 @@ function on_key(key, mods)
             if shift then F.select_range(prv) else F.select_one(prv) end
         end
     elseif key == "down" and total > 0 then
-        local step = (t.view_mode == "grid") and C.GRID_ZOOMS[S.grid_zoom].cols or 1
+        local step = (t.view_mode == "grid") and (S.grid_cols or C.GRID_ZOOMS[S.grid_zoom].cols) or 1
         local nxt = (t.cursor_idx == 0) and 1 or math.min(total, t.cursor_idx + step)
         if shift then F.select_range(nxt) else F.select_one(nxt) end
     elseif key == "up" and total > 0 then
-        local step = (t.view_mode == "grid") and C.GRID_ZOOMS[S.grid_zoom].cols or 1
+        local step = (t.view_mode == "grid") and (S.grid_cols or C.GRID_ZOOMS[S.grid_zoom].cols) or 1
         local prv = (t.cursor_idx <= 1) and 1 or math.max(1, t.cursor_idx - step)
         if shift then F.select_range(prv) else F.select_one(prv) end
     end
